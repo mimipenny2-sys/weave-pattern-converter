@@ -1,0 +1,3701 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8"><meta
+      name="viewport"
+      content="width=device-width,initial-scale=1"
+    ><title>紋版圖轉換器 v0.7.0</title>
+    <style>
+      /* 主題色彩與字型 */
+      :root {
+        --bg: #C5CCD4;
+        --panel: #DEE2E7;
+        --field: #F1F3F6;
+        --chart-bg: #EBEEF1;
+        --line: #B3BBC5;
+        --line-soft: #C3CAD2;
+        --ink: #1B2028;
+        --ink-2: #2F3640;
+        --muted: #4A5361;
+        --accent: #3B5875;
+        --accent-hover: #2F4760;
+        --accent-soft: #D6E4F0;
+        --accent-ink: #1F3F5E;
+        --on-accent: #FFFFFF;
+        --topbar: #1D232B;
+        --topbar-ink: #E9EDF1;
+        --topbar-muted: #A7B0BB;
+        --topbar-field: #2A313A;
+        --topbar-line: #3A434E;
+        --topbar-field-ink: #F1F4F7;
+        --topbar-pending: #E2C988;
+        --pending-bg: #E9E1CF;
+        --pending-ink: #6E5420;
+        --pending-dot: #A8832F;
+        --ok-bg: #CFDDDA;
+        --ok-ink: #2F5E58;
+        --danger-bg: #F0DCDC;
+        --danger-ink: #8E3434;
+        --field-hover: #E4E8EC;
+        --scrim: rgba(29,35,43,.55);
+        --shadow: rgba(29,35,43,.19);
+        --font-ui: "Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+        --font-mono: Consolas,ui-monospace,monospace;
+      }
+      /* 基本布局、輸入欄位與共用按鈕 */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font-family: var(--font-ui);
+      }
+      header {
+        background: var(--topbar);
+        color: var(--topbar-ink);
+      }
+      main {
+        display: grid;
+        transition: .2s;
+      }
+      main.collapsed {
+        grid-template-columns: 0 minmax(0,1fr);
+      }
+      main.collapsed .input-panel {
+        overflow: hidden;
+        opacity: 0;
+        padding-left: 0;
+        padding-right: 0;
+        border: 0;
+      }
+      .panel {
+        min-width: 0;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+      }
+      .input-panel {
+        transition: .2s;
+      }
+      h2 {
+        margin: 0 0 14px;
+        font-size: 19px;
+      }
+      h3,h4 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--ink-2);
+      }
+      label {
+        display: block;
+        margin: 14px 0 7px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      textarea,input[type=number],select {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        font: 14px/1.5 var(--font-mono);
+        background: var(--field);
+        color: var(--ink);
+      }
+      input[type=file] {
+        width: 100%;
+        font-size: 13px;
+      }
+      .hint,.note {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.55;
+        margin: 6px 0;
+      }
+      .note {
+        padding: 8px 10px;
+        border-radius: 7px;
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+      }
+      .row,.toolbar,.tabs,.actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .row>* {
+        flex: 1;
+      }
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 10px 14px;
+        color: var(--on-accent);
+        background: var(--accent);
+        font-weight: 700;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      button:hover {
+        background: var(--accent-hover);
+      }
+      button:disabled {
+        cursor: default;
+      }
+      .secondary,.danger {
+        background: var(--field);
+        border: 1px solid var(--line);
+        color: var(--ink);
+      }
+      .secondary:hover,.danger:hover {
+        background: var(--field-hover);
+      }
+      .danger {
+        color: var(--danger-ink);
+      }
+      .tabs {
+        border-bottom: 1px solid var(--line);
+        margin: -4px 0 16px;
+      }
+      .tab {
+        background: transparent;
+        color: var(--muted);
+        border-radius: 8px 8px 0 0;
+      }
+      .tab:not(.active):hover {
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+      }
+      button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      header :focus-visible {
+        outline-color: var(--topbar-muted);
+      }
+      button, input, select, input::file-selector-button {
+        font-family: var(--font-ui);
+      }
+      textarea,input[type=number],select,#mark-color {
+        font-family: var(--font-mono);
+      }
+      ::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      /* 圖表與繪製區的共用元件 */
+      [hidden] {
+        display: none!important;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .stats {
+        color: var(--muted);
+      }
+      .stats strong {
+        color: var(--ink);
+      }
+      .chart-grid,.simulation-grid {
+        display: grid;
+      }
+      .chart-card {
+        min-width: 0;
+      }
+      .chart-heading {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .actions button,.zoom button,.draw-tools button {
+        padding: 7px 9px;
+        font-size: 12px;
+      }
+      .canvas-wrap {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #EBEEF1;
+      }
+      .matrix-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      .empty {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        text-align: center;
+        color: var(--muted);
+        pointer-events: none;
+      }
+      .zoom {
+        justify-content: flex-end;
+        margin-top: 7px;
+      }
+      .document-choice,.status,.error,.progress {
+        display: none;
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 7px;
+        font-size: 13px;
+      }
+      .document-choice {
+        border: 1px solid var(--line);
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        font-weight: 700;
+      }
+      .status,.progress {
+        background: var(--pending-bg);
+        color: var(--pending-ink);
+        white-space: pre-line;
+      }
+      .status.ok {
+        background: var(--ok-bg);
+        color: var(--ok-ink);
+      }
+      .error {
+        color: var(--danger-ink);
+        background: var(--danger-bg);
+      }
+      .progress.show {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .progress progress {
+        flex: 1;
+        accent-color: var(--pending-dot);
+      }
+      .sizes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .draw-tools {
+        margin: 14px 0 8px;
+      }
+      .drawing-canvas {
+        cursor: crosshair;
+      }
+      .thread-mode {
+        display: flex;
+        align-items: center;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      .thread-mode label {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .finish button {
+        width: 100%;
+      }
+      @media(max-width:800px) {
+        .collapse {
+          display: none;
+        }
+      }
+      /* 確認對話框 */
+      dialog {
+        width: min(460px,calc(100% - 40px));
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: 0 12px 50px var(--shadow);
+        color: var(--ink);
+        background: var(--panel);
+      }
+      dialog::backdrop {
+        background: var(--scrim);
+      }
+      .confirm-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .confirm-heading h2 {
+        margin: 0;
+      }
+      .confirm-heading button {
+        padding: 4px 10px;
+        font-size: 20px;
+      }
+      #confirm-message,#word-count-message {
+        line-height: 1.7;
+        margin: 18px 0;
+      }
+      #word-count-message {
+        white-space: pre-line;
+        font-weight: 600;
+      }
+      .confirm-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .confirm-actions button {
+        min-width: 72px;
+      }
+      /* 提醒標記與選色面板 */
+      .color-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .color-swatch,.color-swatch:hover {
+        position: relative;
+        flex: none;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--swatch);
+      }
+      .color-swatch[aria-pressed=true] {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .color-swatch[aria-pressed=true]::after {
+        content: '✓';
+        color: var(--on-accent);
+        background: var(--accent);
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .color-swatch:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+      }
+      #custom-mark-color {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      #mark-color-preview {
+        width: 17px;
+        height: 17px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: var(--field)f00;
+      }
+      input[type=file]::file-selector-button {
+        background: var(--field);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+      }
+      .color-panel {
+        position: fixed;
+        z-index: 20;
+        width: 288px;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
+        overflow: auto;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        box-shadow: 0 8px 30px var(--shadow);
+      }
+      .color-panel label {
+        margin: 8px 0 4px;
+      }
+      .color-panel input[type=range] {
+        display: block;
+        width: 100%;
+        margin: 5px 0;
+        accent-color: var(--accent);
+      }
+      .color-sv {
+        height: 130px;
+        position: relative;
+        touch-action: none;
+        cursor: crosshair;
+        background: linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),hsl(60 100% 50%);
+        border: 1px solid var(--line);
+      }
+      .color-sv span {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 0 1px var(--ink);
+        transform: translate(-50%,-50%);
+        pointer-events: none;
+      }
+      .color-levels {
+        display: flex;
+        gap: 14px;
+      }
+      .color-levels label {
+        flex: 1;
+        min-width: 0;
+      }
+      .color-hex {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #mark-color {
+        width: 110px;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 6px;
+        font: 14px var(--font-mono);
+        background: var(--field);
+        color: var(--ink);
+      }
+      #mark-color[aria-invalid=true] {
+        border-color: var(--danger-ink);
+      }
+      #mark-history-label {
+        display: block;
+        font-size: 14px;
+        font-weight: 700;
+        margin: 12px 0 8px;
+      }
+      /* Both cards share header rows and a single resizable canvas height. */
+      .chart-grid {
+        grid-template-columns: minmax(0,var(--left-column,1fr)) 16px minmax(0,var(--right-column,1fr));
+        gap: 0;
+      }
+      .chart-grid>.chart-card {
+        display: grid;
+        grid-template-rows: subgrid;
+        grid-row: 1 / span 4;
+        row-gap: 0;
+      }
+      .chart-grid>.chart-card:nth-of-type(1) {
+        grid-column: 1;
+      }
+      .chart-grid>.chart-card:nth-of-type(2) {
+        grid-column: 3;
+      }
+      .chart-grid .chart-heading {
+        grid-row: 1;
+      }
+      .chart-grid .canvas-wrap {
+        grid-row: 4;
+      }
+      #shaft-order-panel {
+        grid-row: 2;
+      }
+      .chart-grid .chart-heading h3,.simulation-grid .chart-heading h4 {
+        flex-shrink: 0;
+      }
+      .chart-splitter {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        border-radius: 5px;
+        touch-action: none;
+        position: relative;
+        color: var(--muted);
+      }
+      .chart-splitter::after {
+        content: '';
+        position: absolute;
+        border-radius: 4px;
+        background: var(--line);
+      }
+      .chart-splitter:hover,.chart-splitter:focus-visible,.chart-splitter.dragging {
+        background: var(--accent-soft);
+        outline: 2px solid var(--accent);
+      }
+      #chart-width-handle {
+        grid-column: 2;
+        grid-row: 1 / span 4;
+        cursor: col-resize;
+        margin: 0 3px;
+      }
+      #chart-width-handle::after {
+        width: 3px;
+        height: 44px;
+        left: calc(50% - 1.5px);
+        top: calc(50% - 22px);
+      }
+      #chart-height-handle {
+        grid-column: 1 / -1;
+        grid-row: 5;
+        height: 12px;
+        cursor: row-resize;
+        margin: 0;
+      }
+      #chart-height-handle::after {
+        height: 3px;
+        width: 64px;
+        left: calc(50% - 32px);
+        top: 5px;
+      }
+      /* 軸統計及重排 */
+      #shaft-counts {
+        min-width: 0;
+        width: 100%;
+        overflow: hidden;
+        margin: 0;
+        color: var(--ink-2);
+        position: absolute;
+        left: 0;
+        transform: translateY(-100%);
+      }
+      .shaft-counts table {
+        border-collapse: collapse;
+        table-layout: fixed;
+        white-space: nowrap;
+        width: 100%;
+        font-size: 11px;
+      }
+      .shaft-counts th,.shaft-counts td {
+        padding: 0;
+        text-align: center;
+        border: 1px solid var(--line-soft);
+        overflow: hidden;
+        line-height: 16px;
+      }
+      .shaft-counts th {
+        background: var(--field);
+        font-weight: normal;
+      }
+      .shaft-counts th:first-child {
+        width: 46px;
+        font-size: 11px;
+      }
+      #shaft-counts:empty {
+        margin: 0;
+      }
+      .shaft-number {
+        display: flex;
+        justify-content: center;
+        overflow: hidden;
+        font: 11px/16px var(--font-mono);
+      }
+      .shaft-number>span {
+        flex: none;
+        scale: min(1,calc(var(--digit-space,10) / var(--digits))) 1;
+        pointer-events: none;
+      }
+      #shaft-counts button {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        color: inherit;
+        background: transparent;
+        font: inherit;
+      }
+      #shaft-counts .selected-shaft {
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: bold;
+      }
+      #shaft-counts tr>:not(:first-child) {
+        cursor: pointer;
+      }
+      #shaft-counts table {
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      #shaft-counts th,#shaft-counts td {
+        border-width: 0 1px 1px 0;
+      }
+      #shaft-counts th:first-child {
+        border-left-width: 1px;
+      }
+      #shaft-counts tr:first-child th {
+        border-top-width: 1px;
+      }
+      #shaft-order-panel {
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--accent-ink);
+        background: var(--accent-soft);
+        border-radius: 6px;
+        margin-bottom: 8px;
+        padding: 8px;
+      }
+      #shaft-order-message,#shaft-order-hint {
+        margin: 0;
+        min-height: 1.6em;
+      }
+      #shaft-order-hint {
+        color: var(--muted);
+      }
+      .shaft-editing [data-shaft] {
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .shaft-editing #shaft-chart {
+        cursor: grab;
+      }
+      .shaft-editing [data-shaft].dragging {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .shaft-editing [data-controls="shaft"] {
+        visibility: hidden;
+      }
+      @media(max-width:1100px) {
+        .chart-grid {
+          --chart-height-limit: 400px;
+        }
+        main.collapsed .input-panel {
+          display: none;
+        }
+        .collapse {
+          display: inline-flex;
+        }
+      }
+      @media(max-width:480px) {
+        .result-panel {
+          padding: 10px;
+        }
+        .chart-grid .actions {
+          gap: 4px;
+        }
+        .chart-grid {
+          --chart-height-limit: 360px;
+        }
+      }
+      /* 按鈕選取與停用狀態 */
+      .tab.active,button[aria-pressed=true]:not(.color-swatch,[data-import-source],[data-simulation-mode],[data-mode],[data-yarn-axis]) {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .tab.active:hover,button[aria-pressed=true]:not(.color-swatch,[data-import-source],[data-simulation-mode],[data-mode],[data-yarn-axis]):hover {
+        background: var(--accent-hover);
+      }
+      button:disabled,button:disabled:hover {
+        background: var(--field-hover);
+        color: var(--muted);
+      }
+      button[aria-pressed=true]:disabled:not(.color-swatch,[data-import-source],[data-simulation-mode],[data-mode],[data-yarn-axis]),button[aria-pressed=true]:disabled:not(.color-swatch,[data-import-source],[data-simulation-mode],[data-mode],[data-yarn-axis]):hover {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+    </style>
+    <style>
+      /* 匯入來源與訊息 */
+      .import-source {
+        min-width: 0;
+      }
+      .image-url-row {
+        display: flex;
+        gap: 5px;
+      }
+      .image-url-row input {
+        flex: 1;
+        min-width: 0;
+        max-width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: 14px var(--font-ui);
+        background: var(--field);
+        color: var(--ink);
+      }
+      .image-url-row button {
+        flex: 0 0 auto;
+      }
+      .import-feedback:has(.status[style*="block"]:not([hidden]):not(:empty)) {
+        margin-bottom: 12px;
+      }
+      .import-feedback .status {
+        margin-top: 0;
+      }
+      .drop-overlay {
+        position: fixed;
+        inset: 12px;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        border: 3px dashed var(--line);
+        border-radius: 16px;
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        box-shadow: 0 0 0 100vmax var(--scrim);
+        pointer-events: none;
+        text-align: center;
+        padding: 24px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      /* 繪製輸入區及畫布 */
+      #drawing-input-panel button:not(#canvas-lock) {
+        font-weight: 600;
+      }
+      .input-panel .drawing-controls {
+        min-width: 0;
+        max-width: none;
+      }
+      .sizes>div {
+        min-width: 0;
+      }
+      .excel-drawing-tools .toolbar {
+        display: grid;
+        gap: 8px;
+      }
+      .draft-actions {
+        display: grid;
+        margin-top: 7px;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+      .excel-drawing-tools {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      .excel-drawing-tools #excel-paste,.excel-drawing-tools select {
+        width: 100%;
+        min-width: 0;
+      }
+      #excel-paste:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      #drawing-history-status:empty,#excel-import-status:empty {
+        display: none;
+      }
+      #drawing-history-status {
+        margin: 6px 0;
+      }
+      /* Keep breakpoint padding changes in sync with the canvas resize. */
+      main:has(#drawing-panel:not([hidden])) {
+        transition-property: grid-template-columns, gap;
+      }
+      .draft-heading {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #canvas-lock {
+        order: 1;
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+      }
+      #canvas-lock[aria-pressed="false"] .lock-closed,#canvas-lock[aria-pressed="true"] .lock-open {
+        display: none;
+      }
+      .drawing-frame {
+        max-width: 100%;
+        position: relative;
+      }
+      #drawing-resize {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 24px;
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        background: transparent;
+        cursor: nwse-resize;
+        z-index: 1;
+      }
+      #drawing-resize::after {
+        content: none;
+      }
+      /* Size the drawing viewport separately from its surrounding controls. */
+      #drawing-panel .drawing-wrap {
+        height: calc(100cqh - 84px);
+        min-height: 160px;
+      }
+      @media(min-width:1151px) and (max-height:599px) {
+        #drawing-panel .drawing-wrap {
+          max-height: calc(100cqh - 84px);
+        }
+      }
+      .workspace-column>.result-panel:has(#drawing-panel:not([hidden])) {
+        background: #C5CCD4;
+        padding-top: 0;
+      }
+      body:not(:has(#drawing-panel:not([hidden]))) #drawing-history-status {
+        display: none;
+      }
+      @media (max-width: 1150px) {
+        #drawing-panel .drawing-wrap {
+          height: clamp(220px, 48vh, 440px);
+          height: clamp(220px, 48dvh, 440px);
+        }
+      }
+      /* 繪製工具列與檢查模式 */
+      .drawing-tool-layout {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 5px 10px;
+        margin: 0 -10px 8px;
+        padding: 6px 12px;
+        border-bottom: 1px solid #B3BBC5;
+      }
+      .drawing-tool-layout .toolbar,.drawing-inspection-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 0;
+      }
+      .drawing-tool-layout button:not(.color-swatch,.help) {
+        white-space: nowrap;
+        font-size: 12px;
+        padding: 4px 9px;
+        min-height: 26px;
+      }
+      .draw-segments {
+        display: flex;
+        background: #C9D0D8;
+        border-radius: 7px;
+        padding: 2px;
+        margin-right: 6px;
+      }
+      .draw-segments button {
+        border: 0;
+        background: transparent;
+        border-radius: 6px;
+      }
+      .draw-segments button.active {
+        background: #F1F3F6;
+        color: var(--ink);
+        box-shadow: 0 1px 3px #0002;
+      }
+      .draw-tools :is(#undo,#redo,#drawing-fit) {
+        border: 0;
+        background: transparent;
+        padding: 4px;
+        min-width: 28px;
+      }
+      .draw-tools :is(#undo,#redo,#drawing-fit):hover {
+        background: #CDD4DB;
+      }
+      :is(#undo,#drawing-fit,#clear-all,#toggle-marks) {
+        position: relative;
+        margin-left: 7px;
+      }
+      :is(#undo,#drawing-fit,#clear-all,#toggle-marks)::before {
+        content: '';
+        position: absolute;
+        left: -7px;
+        top: 4px;
+        bottom: 4px;
+        border-left: 1px solid #B3BBC5;
+      }
+      .draw-segments kbd {
+        font: inherit;
+        margin-left: 3px;
+      }
+      .draw-tools svg {
+        display: block;
+      }
+      .drawing-inspection-actions {
+        justify-content: flex-end;
+      }
+      #app-main:not(.collapsed) #generate-compact {
+        display: none;
+      }
+      .drawing-tool-layout .mark-tools {
+        grid-column: 1/-1;
+        grid-row: 2;
+        padding-right: 162px;
+      }
+      .mark-tip {
+        grid-column: 1/-1;
+        grid-row: 2;
+        justify-self: end;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .drawing-state {
+        position: absolute;
+        top: 9px;
+        left: 9px;
+        pointer-events: none;
+        z-index: 1;
+      }
+      #inspection-status {
+        font-size: 11px;
+        padding: 4px 8px;
+        border-radius: 5px;
+        background: var(--field);
+        color: var(--ink);
+      }
+      #inspection-status::before {
+        content: "● ";
+        color: #5C8C85;
+      }
+      #drawing-panel:has(#inspection-mode[aria-pressed=true]) #inspection-status::before {
+        color: #B8913F;
+      }
+      @media(max-width:1150px) {
+        .drawing-tool-layout {
+          display: flex;
+          flex-wrap: wrap;
+        }
+        .drawing-inspection-actions {
+          justify-content: flex-start;
+        }
+        .drawing-tool-layout .mark-tools {
+          padding-right: 0;
+        }
+        .mark-tip {
+          margin-left: auto;
+        }
+      }
+    </style>
+    <style>
+      /* Scoped presentation for the compact yarn editor. */
+      #yarn-editor {
+        min-width: 0;
+      }
+      .yarn-heading {
+        display: flex;
+        align-items: center;
+      }
+      #yarn-editor h2 {
+        margin: 0;
+      }
+      .yarn-edit-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      #yarn-insert-context {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        margin: 0;
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: normal;
+      }
+      #yarn-insert-scope {
+        width: auto;
+        min-width: 0;
+        padding: 3px;
+        font: 12px var(--font-ui);
+        border-radius: 5px;
+      }
+      .yarn-scroll-buttons {
+        display: flex;
+        gap: 3px;
+      }
+      #yarn-editor .yarn-scroll-buttons button {
+        font-size: 16px;
+        width: 21px;
+        height: 24px;
+        margin: 0;
+        padding: 0;
+        line-height: 1;
+      }
+      :is(#yarn-scroll,#yarn-scroll-weft) {
+        overflow-x: auto;
+        max-width: 100%;
+        border-radius: 6px;
+        background: var(--chart-bg);
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        touch-action: pan-x;
+      }
+      :is(#yarn-grid,#yarn-grid-weft) {
+        display: flex;
+        flex-wrap: nowrap;
+        width: max-content;
+        min-width: 100%;
+        align-items: center;
+        user-select: none;
+        padding: 12px 0 1px;
+      }
+      :is(#yarn-grid,#yarn-grid-weft)>.hint {
+        margin: 2px 8px;
+        white-space: nowrap;
+      }
+      :is(#yarn-grid,#yarn-grid-weft):has(>.hint)>.yarn-slot {
+        display: none;
+      }
+      .yarn-cell {
+        display: grid;
+        position: relative;
+        grid-template-columns: minmax(0,1fr);
+        grid-template-rows: 18px 18px;
+        width: 58px;
+        flex: none;
+        border: 1px solid var(--line);
+        background: var(--field);
+        border-radius: 4px;
+        overflow: hidden;
+        touch-action: none;
+        cursor: grab;
+      }
+      .yarn-cell::before {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 5px;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--chip);
+        box-shadow: 0 0 0 1px #0002;
+        pointer-events: none;
+      }
+      .yarn-cell:focus-visible {
+        outline: 2px dashed var(--accent);
+        outline-offset: 0;
+      }
+      .yarn-cell.selected {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        background: var(--accent-soft);
+      }
+      #yarn-editor .yarn-cell input {
+        display: block;
+        grid-column: 1;
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        border-radius: 0;
+        padding: 0 2px;
+        text-align: center;
+        font: 11px/1.2 var(--font-ui);
+        background: transparent;
+        color: var(--ink);
+        text-overflow: ellipsis;
+        pointer-events: none;
+      }
+      #yarn-editor .yarn-cell [data-field=yarnCode] {
+        grid-row: 1;
+        padding-left: 15px;
+      }
+      #yarn-editor .yarn-cell [data-field=count] {
+        grid-row: 2;
+        border-top: 1px solid var(--line);
+        appearance: textfield;
+        -moz-appearance: textfield;
+      }
+      #yarn-editor .yarn-cell input::-webkit-inner-spin-button,#yarn-editor .yarn-cell input::-webkit-outer-spin-button {
+        appearance: none;
+        margin: 0;
+      }
+      #yarn-editor .yarn-cell input:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        background: var(--field);
+        text-overflow: clip;
+        cursor: text;
+        pointer-events: auto;
+        user-select: text;
+      }
+      #yarn-editor input[aria-invalid=true] {
+        outline: 2px solid var(--danger-ink);
+        outline-offset: -2px;
+        background: var(--danger-bg);
+      }
+      .yarn-slot {
+        display: block;
+        flex: none;
+        width: 8px;
+        align-self: stretch;
+        min-height: 38px;
+        border: 2px solid transparent;
+        border-radius: 2px;
+      }
+      :is(#yarn-grid,#yarn-grid-weft)>.yarn-slot {
+        width: 12px;
+      }
+      .sorting .yarn-boundary {
+        pointer-events: none;
+      }
+      .yarn-slot.drop-target {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .sorting .yarn-slot:not(.drop-target) {
+        background: var(--accent-soft);
+      }
+      .yarn-group {
+        position: relative;
+        flex: none;
+        border: 1.5px solid var(--accent);
+        border-radius: 4px;
+        padding: 2px 8px 0;
+        background: var(--accent-soft);
+        cursor: default;
+      }
+      .yarn-group-heading {
+        position: absolute;
+        top: -12px;
+        left: 12px;
+        height: 14px;
+        display: flex;
+        align-items: center;
+        background: var(--panel);
+        z-index: 1;
+      }
+      #yarn-editor .yarn-group-heading label {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        margin: 0;
+        white-space: nowrap;
+        font: 11px/14px var(--font-ui);
+      }
+      #yarn-editor .yarn-group-heading input {
+        width: 43px;
+        min-width: 0;
+        padding: 0 2px;
+        font: 11px var(--font-ui);
+        height: 14px;
+        border: 0;
+        background: transparent;
+      }
+      .yarn-group-cells {
+        display: flex;
+        position: relative;
+        align-items: flex-end;
+      }
+      #yarn-editor .yarn-boundary {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 8px;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        padding: 0;
+        background: var(--accent);
+        color: var(--on-accent);
+        cursor: ew-resize;
+        touch-action: none;
+        border-radius: 2px;
+        z-index: 1;
+        font-size: 11px;
+      }
+      #yarn-editor .yarn-boundary svg {
+        pointer-events: none;
+      }
+      #yarn-editor .yarn-boundary.left {
+        left: -8px;
+      }
+      #yarn-editor .yarn-boundary.right {
+        right: -8px;
+      }
+      /* 經緯排摘要、用紗與畫布交接 */
+      .yarn-summary {
+        display: flex;
+        align-items: center;
+      }
+      .yarn-summary>span+span {
+        border-left: 1px solid var(--line);
+      }
+      :is(#yarn-dirty,#yarn-dirty-weft) {
+        color: var(--ok-ink);
+      }
+      :is(#yarn-dirty,#yarn-dirty-weft)[data-dirty=true] {
+        color: var(--pending-ink);
+      }
+      :is(#yarn-applied-summary,#yarn-applied-summary-weft),:is(#yarn-canvas-status,#yarn-canvas-status-weft) {
+        color: var(--muted);
+      }
+      .yarn-usage-line {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) {
+        display: flex;
+        gap: 4px 9px;
+        min-width: 0;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) .yarn-usage-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0;
+        padding: 0;
+        max-width: 100%;
+        font-size: 12px;
+        font-weight: normal;
+        cursor: pointer;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) .yarn-usage-item span {
+        max-width: 125px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) input[type=color] {
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        cursor: pointer;
+        flex: none;
+      }
+      .yarn-usage-item input::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+      .yarn-usage-item input::-webkit-color-swatch {
+        border: none;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) .hint {
+        margin: 0;
+      }
+      .yarn-transfer-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #yarn-editor .yarn-transfer-actions button {
+        flex: 1;
+      }
+      .yarn-footer {
+        display: flex;
+        gap: 8px;
+        justify-content: space-between;
+        margin-top: 10px;
+      }
+      #drawing-help {
+        margin-bottom: 6px;
+      }
+      #yarn-clear {
+        height: 24px;
+        padding: 2px 7px;
+        font-size: 11px;
+        white-space: nowrap;
+        flex: none;
+      }
+      #yarn-message {
+        margin: 0;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: var(--danger-bg);
+        color: var(--danger-ink);
+        font-size: 12px;
+        line-height: 17px;
+        overflow-wrap: anywhere;
+      }
+      #yarn-message:empty {
+        display: none;
+      }
+    </style>
+    <style>
+      /* 單根紗線與更新排列對話框 */
+      #yarn-thread-code {
+        width: 100%;
+        padding: 9px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        font-size: 15px;
+        background: var(--field);
+        color: var(--ink);
+      }
+      #yarn-thread-color {
+        width: 90px;
+        height: 40px;
+      }
+      .yarn-error {
+        color: var(--danger-ink);
+        font-size: 13px;
+      }
+      .yarn-update-options {
+        display: grid;
+        gap: 4px;
+      }
+      #yarn-update-progress,#yarn-update-description {
+        font-size: 13px;
+        line-height: 1.7;
+      }
+      /* 專案名稱與儲存狀態 */
+      .project-header {
+        display: flex;
+        align-items: center;
+      }
+      .product-version {
+        white-space: nowrap;
+        color: var(--topbar-muted);
+      }
+      .project-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        max-width: 100%;
+        min-width: 0;
+      }
+      .project-identity {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-width: 100%;
+        min-width: 0;
+      }
+      #project-name {
+        width: 150px;
+        height: 28px;
+        max-width: 100%;
+        min-width: 0;
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--topbar-line);
+        font: inherit;
+        color: var(--topbar-field-ink);
+        background: var(--topbar-field);
+      }
+      #project-dirty {
+        font-weight: 700;
+        color: var(--topbar-pending);
+        white-space: nowrap;
+      }
+      #project-save-status {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+    </style><style>
+      /* 圖表顯示模式 */
+      .simulation-mode {
+        display: inline-flex;
+        gap: 2px;
+        white-space: nowrap;
+        background: #C9D0D8;
+        border-radius: 8px;
+        padding: 2px;
+      }
+      .simulation-mode button {
+        border: 0;
+        background: transparent;
+        height: 24px;
+        border-radius: 6px;
+        color: var(--ink);
+      }
+      .simulation-mode button[aria-pressed=true] {
+        background: #F1F3F6;
+        box-shadow: 0 1px 3px #0002;
+      }
+    </style>
+    <style>
+      /* 圖表分頁與摘要 */
+      .chart-tab-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #B3BBC5;
+        background: #DEE2E7;
+        margin: 0 -10px;
+        padding: 0 10px;
+        min-height: 40px;
+      }
+      .chart-tabs {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .chart-tabs button {
+        height: 39px;
+        font-size: 13px;
+        padding: 0 6px;
+        background: transparent;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        white-space: nowrap;
+      }
+      .chart-tabs [aria-selected=true] {
+        border-bottom-color: #3B5875;
+        color: var(--ink);
+      }
+      #summary {
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 8px;
+        flex: 1 1 530px;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        font: 11px var(--font-mono);
+      }
+      #summary .chart-source-title {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #summary .chart-summary-values {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #chart-pair {
+        margin-top: 0;
+      }
+      .chart-grid .canvas-wrap,.simulation-grid .canvas-wrap {
+        height: var(--chart-height,clamp(220px,max(calc(100dvh - var(--chart-auto-reserve,187px)),min(var(--chart-label-height,0px),calc(100dvh - 154px))),var(--chart-height-limit,506px)));
+      }
+      /* 圖表標題、操作按鈕與縮放工具 */
+      #result-content .chart-heading {
+        justify-content: flex-start;
+        gap: 4px 6px;
+        margin: 4px 0;
+        min-height: 30px;
+        align-content: center;
+      }
+      #result-content .chart-heading :is(h3,h4) {
+        font-size: 14px;
+        line-height: 1.3;
+        margin: 0;
+      }
+      #result-content .chart-heading .actions {
+        margin-left: auto;
+        gap: 4px;
+      }
+      #result-content .simulation-mode button {
+        padding: 2px 9px;
+        font-size: 12px;
+      }
+      #toggle-thread,#reorder-shafts,#shaft-edit-actions button {
+        height: 28px;
+        padding: 3px 7px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      #result-content .chart-icon {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        color: var(--ink);
+        background: transparent;
+        border: 0;
+      }
+      #result-content .chart-icon[aria-pressed=true] {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      #result-content .chart-icon:hover {
+        background: #CDD4DB;
+        color: var(--ink);
+      }
+      #result-content .chart-icon svg {
+        width: 15px;
+        height: 15px;
+        pointer-events: none;
+      }
+      #result-content .chart-icon[data-copied]::after {
+        content: '✓';
+      }
+      #result-content .chart-icon[data-copied] svg {
+        display: none;
+      }
+      #result-content .canvas-wrap.tools-below {
+        --tools-height: 36px;
+      }
+      #result-content .canvas-wrap {
+        height: var(--chart-height,clamp(170px,calc(100cqh - 96px),506px));
+        padding-bottom: var(--tools-height,0px);
+        border: 1px solid #B3BBC5;
+        border-radius: 8px;
+        background: #EBEEF1;
+      }
+      #result-content .zoom {
+        position: absolute;
+        z-index: 1;
+        bottom: 4px;
+        right: 7px;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 1px;
+        background: #F1F3F6;
+        border: 1px solid #B3BBC5;
+        border-radius: 7px;
+        padding: 1px;
+        margin: 0;
+      }
+      #result-content .zoom[data-controls=actual] {
+        left: 7px;
+        right: auto;
+      }
+      #result-content .zoom .chart-icon {
+        width: 26px;
+        height: 26px;
+      }
+      .zoom [data-rotate] {
+        margin-left: 5px;
+        box-shadow: -3px 0 0 -2px #B3BBC5;
+      }
+      .simulation-grid {
+        margin-top: 2px;
+        grid-template-columns: repeat(2,minmax(0,1fr));
+        gap: 12px;
+        --chart-auto-reserve: 146px;
+      }
+      @media(max-width:1050px) {
+        #summary {
+          justify-content: flex-start;
+          flex-basis: 100%;
+        }
+      }
+      @media(max-width:540px) {
+        .simulation-grid {
+          grid-template-columns: minmax(0,1fr);
+        }
+      }
+    </style>
+    <style id="formal-usage-style">
+      .formal-usage {
+        min-width: 0;
+        max-width: 100%;
+        color: var(--ink-2);
+        font: 12px/1.45 var(--font-ui);
+        padding: 3px 0;
+        grid-row: 2 / span 2
+      }
+      body>.formal-usage {
+        grid-row: auto;
+        padding: 2px 10px
+      }
+      .usage-scroll {
+        overflow-x: auto;
+        max-width: 100%
+      }
+      .usage-scroll table {
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: fixed;
+        text-align: center
+      }
+      .usage-scroll td,.usage-scroll th {
+        border: 1px solid var(--line-soft);
+        padding: 0
+      }
+      .usage-scroll tr>:first-child {
+        position: sticky;
+        left: 0;
+        background: var(--field)
+      }
+      .formal-usage button {
+        font: 600 12px var(--font-ui);
+        padding: 3px 8px;
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        cursor: pointer;
+        border: 0;
+        border-radius: 4px
+      }
+      .usage-scroll button {
+        width: 100%
+      }
+      .usage-scroll [aria-pressed=true] {
+        background: var(--accent);
+        color: var(--on-accent)
+      }
+      .usage-selection {
+        overflow-wrap: anywhere
+      }
+      .formal-usage [hidden] {
+        display: none!important
+      }
+    </style>
+    <style>
+      /* 工作區與專案標題列 */
+      .weave-workspace {
+        grid-template-columns: minmax(0,1fr);
+        height: 100dvh;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: auto minmax(0,1fr) auto;
+      }
+      .project-header {
+        height: 48px;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 14px;
+        padding: 4px 14px;
+        position: relative;
+      }
+      .project-header h1 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      .project-header h1 small {
+        font: 11px var(--font-mono);
+      }
+      .project-actions {
+        margin-left: auto;
+        gap: 6px;
+      }
+      #current-file {
+        max-width: clamp(110px, calc(50vw - 492px), 220px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        margin-right: 4px;
+      }
+      .project-identity {
+        padding-left: 12px;
+        border-left: 1px solid #3A434E;
+        font-size: 12px;
+      }
+      .project-identity label {
+        margin: 0;
+        font-size: inherit;
+        white-space: nowrap;
+      }
+      .saved {
+        color: #a5d9ce;
+      }
+      #project-dirty:not([hidden])+.saved {
+        display: none;
+      }
+      .project-header button {
+        padding: 4px 10px;
+        font-size: 12px;
+        white-space: nowrap;
+        height: 30px;
+        background: transparent;
+        border: 1px solid #3A434E;
+        color: #DCE2E8;
+      }
+      #save-project,.workspace-tabs .tab.active {
+        background: #D5DBE1;
+        color: #1D232B;
+      }
+      .workspace-tabs {
+        position: absolute;
+        left: 50%;
+        translate: -50% 0;
+        margin: 0;
+        gap: 2px;
+        border: 0;
+        flex-wrap: nowrap;
+        background: #2A313A;
+        padding: 3px;
+        border-radius: 8px;
+      }
+      .workspace-tabs .tab {
+        border-radius: 6px;
+        color: #C3CBD4;
+        border: 0;
+        height: 26px;
+      }
+      .project-header button:hover,.workspace-tabs .tab:not(.active):hover {
+        background: #3A434E;
+        color: white;
+      }
+      /* 主欄位與輸入區收合 */
+      #app-main {
+        position: relative;
+        width: 100%;
+        max-width: none;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        gap: 0;
+        align-items: stretch;
+        grid-template-columns: 264px minmax(0,1fr);
+      }
+      #app-main.collapsed {
+        grid-template-columns: 0 minmax(0,1fr);
+      }
+      #app-main>.panel {
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        border-radius: 0;
+        padding: 12px;
+      }
+      #app-main>.input-panel {
+        border-width: 0 1px 0 0;
+      }
+      .workspace-column>.result-panel {
+        border: 0;
+        overflow-anchor: none;
+      }
+      .workspace-column>.result-panel:has(#result-content:not([hidden])) {
+        padding-top: 0;
+        background: #C5CCD4;
+      }
+      #drawing-panel .drawing-tool-layout {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--panel);
+      }
+      #app-main.collapsed>.input-panel {
+        display: block;
+        padding-inline: 0;
+        visibility: hidden;
+        overflow: hidden;
+      }
+      #text-panel,#drawing-input-panel {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        gap: 7px;
+      }
+      .input-panel :is(label,h2,h3) {
+        margin: 0;
+        font-size: 12px;
+      }
+      .input-panel :is(h2,h3),.field-head {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .input-panel small {
+        font-size: 11px;
+        color: var(--muted);
+        margin-left: auto;
+        font-weight: 400;
+      }
+      .input-panel textarea {
+        min-height: 0;
+        padding: 6px 9px;
+        resize: none;
+      }
+      #source {
+        flex: 1;
+      }
+      #threading {
+        height: 56px;
+      }
+      #flip {
+        flex: none;
+      }
+      #text-panel .row button,#generate-text {
+        height: 36px;
+        padding: 0 9px;
+        font-size: 13px;
+      }
+      .drop-file {
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        border: 1px dashed #8796a6;
+        border-radius: 6px;
+        position: relative;
+        padding: 5px;
+        background: #d5dbe1;
+      }
+      .drop-file span {
+        font-size: 11px;
+        font-weight: 400;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .drop-file input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        height: 100%;
+      }
+      .drop-file:focus-within {
+        outline: 2px solid var(--accent);
+      }
+      .input-panel .document-choice {
+        margin-top: 4px;
+        padding: 3px;
+        font-size: 11px;
+      }
+      .input-panel :is(select,input[type=number],input[type=url]) {
+        height: 30px;
+        padding: 3px 6px;
+      }
+      .input-panel button:not(.help,[data-import-source]) {
+        min-height: 26px;
+        font-size: 12px;
+        padding: 4px 7px;
+      }
+      :is([data-collapse-input],#yarn-toggle)[aria-expanded=false] svg {
+        rotate: 180deg;
+      }
+      [data-collapse-input] svg {
+        flex: none;
+      }
+      [data-collapse-input] {
+        display: inline-flex;
+        margin-left: auto;
+        align-items: center;
+        justify-content: center;
+      }
+      button[data-collapse-input] {
+        padding: 0;
+        background: transparent;
+        border: none;
+        color: var(--ink);
+        width: 26px;
+        height: 26px;
+      }
+      .collapsed>[data-collapse-input] {
+        position: absolute;
+        z-index: 7;
+        left: 0;
+        top: 0;
+        background: var(--panel);
+      }
+      #app-main.collapsed .result-panel {
+        padding-left: 27px;
+      }
+      /* 畫布尺寸、Excel 與穿紗設定 */
+      #drawing-input-panel .drawing-controls {
+        flex: none;
+      }
+      .draft-heading [data-collapse-input] {
+        order: 2;
+        margin-left: 0;
+      }
+      .draft-heading h3+button {
+        margin-right: auto;
+      }
+      .sizes label {
+        margin: 4px 0;
+      }
+      #excel-sheet-choice {
+        grid-template-columns: auto minmax(0,1fr) auto;
+        align-items: center;
+        margin-top: 4px;
+      }
+      #excel-paste {
+        margin-bottom: 6px;
+      }
+      .thread-mode strong {
+        font-size: 12px;
+        margin-right: 6px;
+      }
+      .thread-mode input {
+        position: absolute;
+        opacity: 0;
+      }
+      .thread-mode label:has(:checked) {
+        background: var(--field);
+        box-shadow: 0 1px 3px #0002;
+      }
+      .thread-mode label:focus-within {
+        outline: 2px solid var(--accent);
+      }
+      .finish {
+        margin-top: auto;
+      }
+      /* 操作說明 */
+      button.help {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 19px;
+        height: 19px;
+        border: 1px solid currentColor;
+        padding: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--ink-2);
+        font-size: 12px;
+      }
+      .help-box {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        border: 1px solid var(--line);
+        background: var(--field);
+        color: var(--ink);
+        width: min(320px,95vw);
+        max-height: 60vh;
+        overflow: auto;
+        padding: 14px;
+        border-radius: 9px;
+        box-shadow: 0 6px 24px #0003;
+        font-size: 13px;
+      }
+      .help-box:not(.ocr-order) button {
+        float: right;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+      }
+      .ocr-order {
+        width: min(420px,95vw);
+      }
+      .ocr-order div {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .ocr-order span {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      .ocr-order button {
+        padding: 4px 8px;
+      }
+      /* 工作區通知與操作確認 */
+      .notices {
+        position: absolute;
+        z-index: 8;
+        top: 0;
+        left: 50%;
+        translate: -50% 0;
+        width: min(480px,90%);
+        pointer-events: none;
+        overflow-wrap: anywhere;
+      }
+      .notices button {
+        pointer-events: auto;
+      }
+      #shaft-counts:not(:empty) {
+        anchor-name: --shaft-counts;
+      }
+      #formal-usage:not(:empty) {
+        anchor-name: --formal-usage;
+      }
+      #result-content:not([hidden]) [role=tabpanel]:not([hidden]) .chart-heading {
+        anchor-name: --chart-heading;
+      }
+      #result-content:not([hidden]) ~ .notices:has(:is(#error,#import-status):not([hidden]):not(:empty) + .notice-confirm:not([hidden])) {
+        top: max(anchor(--chart-heading bottom, 0px),anchor(--shaft-counts bottom, 0px),anchor(--formal-usage bottom, 0px));
+      }
+      .drawing-tool-layout {
+        anchor-name: --drawing-tools;
+      }
+      #drawing-panel:not([hidden]) + .notices:has(:is(#drawing-error,#excel-import-status,#error) + .notice-confirm:not([hidden])) {
+        top: anchor(--drawing-tools bottom, 0px);
+      }
+      .notice-row {
+        position: relative;
+      }
+      .notice-row:has(.notice-confirm:not([hidden])) {
+        translate: -24px 0;
+      }
+      /* Keep both messages above the zoom controls even with a long warning list. */
+      .notice-row:has(.notice-confirm:not([hidden])) > :first-child {
+        max-height: 90px;
+        overflow: auto;
+        pointer-events: auto;
+      }
+      .notice-row:has(.notice-confirm:not([hidden])) > #import-status:has(.ocr-feedback) {
+        max-height: 40vh;
+        line-height: 18px;
+      }
+      /* Keep up to two lines for page counts, one each for threading, exclusions and actions. */
+      .ocr-feedback > .ocr-line {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ocr-feedback > .ocr-line:first-child {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+      }
+      .ocr-feedback button {
+        width: auto;
+        padding: 0 6px;
+        font-size: inherit;
+        line-height: 18px;
+      }
+      #ocr-issues {
+        margin-top: 4px;
+        border-top: 1px solid currentColor;
+        padding-top: 4px;
+      }
+      .notices .notice-confirm {
+        position: absolute;
+        left: calc(100% + 4px);
+        top: 50%;
+        translate: 0 -50%;
+        width: 44px;
+        height: 26px;
+        padding: 0;
+        font-size: 12px;
+      }
+      @media(max-width:790px) {
+        .notices {
+          max-width: calc(100% - 48px);
+        }
+      }
+      .notices #import-status:empty {
+        display: none!important;
+      }
+      .project-notice:not(:has(#project-save-status:not(:empty))),#brief:not(:has(#project-save-status:not(:empty))) {
+        display: none;
+      }
+      .project-notice,.notices #excel-import-status {
+        background: var(--accent-soft);
+        padding: 8px;
+        margin: 0;
+        color: var(--ink);
+      }
+      .project-notice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .project-notice:has(#project-save-status[data-kind=error]) {
+        background: var(--danger-bg);
+        color: var(--danger-ink);
+      }
+      #dismiss-project {
+        margin-left: auto;
+        padding: 2px;
+        width: 24px;
+        height: 24px;
+      }
+      #brief {
+        margin-left: auto;
+        order: 1;
+      }
+      .workspace-status .help {
+        order: 2;
+        margin-left: auto;
+      }
+      .workspace-column:has(#result-content:not([hidden])) .notice-row:has(:is(#excel-import-status,#drawing-error)) {
+        display: none!important;
+      }
+      .workspace-column:has(#drawing-panel:not([hidden])) .import-feedback {
+        display: none;
+      }
+      /* 匯入分頁與底部狀態列 */
+      .import-source-tabs {
+        display: flex;
+        gap: 2px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--line);
+      }
+      .import-source-tabs button {
+        white-space: nowrap;
+        flex: auto;
+        height: 30px;
+        padding: 0 2px;
+        font-size: 12px;
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+      }
+      .import-source-tabs [aria-pressed=true] {
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      #project-save-status:empty {
+        display: none;
+      }
+      .workspace-status {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        height: 26px;
+        margin: 0;
+        padding: 0 10px;
+        max-width: none;
+        border-top: 1px solid var(--line);
+        background: #D2D8DE;
+        color: var(--ink-2);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      #formal-sync[data-state="pending"] {
+        color: var(--pending-ink);
+      }
+      /* 窄視窗布局 */
+      @media(max-width:1220px) {
+        .project-header {
+          height: auto;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .workspace-tabs {
+          position: static;
+          translate: none;
+        }
+        .project-actions {
+          order: 1;
+        }
+      }
+      @media(max-width:740px) {
+        .project-header {
+          display: flex;
+          flex-wrap: wrap;
+          min-width: 0;
+          padding-inline: 6px;
+        }
+        .project-actions {
+          width: 100%;
+        }
+        .project-actions button {
+          padding: 3px 6px;
+        }
+        #project-name {
+          width: 10em;
+        }
+        #app-main,#app-main.collapsed {
+          grid-template-columns: minmax(0,1fr);
+          grid-template-rows: minmax(0,40%) minmax(0,1fr);
+        }
+        #app-main.collapsed {
+          grid-template-rows: 0 minmax(0,1fr);
+        }
+        #app-main>.input-panel {
+          border-width: 0 0 1px;
+        }
+        .workspace-status {
+          min-width: 0;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          gap: 5px;
+          padding-inline: 6px;
+          font-size: 11px;
+        }
+      }
+      /* The dock and the upper scrollport are siblings. Manual canvas sizes stay local. */
+      .workspace-column {
+        display: grid;
+        grid-template-rows: minmax(0,1fr) auto calc(min(var(--dock-height,var(--dock-default,165px)),max(155px,60%)) - 8px);
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        container-type: inline-size;
+        background: var(--panel);
+      }
+      .workspace-column>.result-panel {
+        container-type: size;
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        border-radius: 0;
+        padding: 10px;
+      }
+      #result-content .simulation-grid .canvas-wrap {
+        height: clamp(170px,calc(100cqh - 80px),506px);
+      }
+      @media(min-width:1161px) {
+        #chart-pair {
+          height: calc(100cqh - 40px);
+          grid-template-rows: auto auto auto minmax(0,1fr) 12px;
+        }
+        #chart-pair .canvas-wrap {
+          height: var(--chart-height,100%);
+          min-height: 0;
+        }
+        #chart-pair[style*="--chart-height:"] {
+          height: auto;
+          grid-template-rows: auto auto auto var(--chart-height) 12px;
+        }
+      }
+      @media(min-width:1161px) and (max-height:599px) {
+        #chart-pair[style*="--chart-height:"] {
+          height: calc(100cqh - 40px);
+          grid-template-rows: auto auto auto minmax(0,1fr) 12px;
+          align-content: start;
+        }
+        #chart-pair .canvas-wrap {
+          max-height: 100%;
+        }
+      }
+      /* 紗線面板高度與收合 */
+      #yarn-height-handle {
+        height: 8px;
+        width: 100%;
+        margin: 0;
+        cursor: row-resize;
+        border-block: 1px solid var(--line);
+      }
+      #yarn-height-handle::after {
+        left: calc(50% - 30px);
+        top: 3px;
+        height: 3px;
+        width: 60px;
+      }
+      #yarn-editor {
+        margin: 0;
+        padding: 0 10px;
+        border: 0;
+        height: 100%;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .workspace-column.folded {
+        grid-template-rows: minmax(0,1fr) auto auto;
+      }
+      .workspace-column.folded #yarn-editor {
+        height: auto;
+        border-top: 1px solid var(--line);
+      }
+      .yarn-heading {
+        justify-content: start;
+        gap: 6px;
+        margin: 0;
+        flex-wrap: wrap;
+        min-height: 34px;
+        border-bottom: 1px solid var(--line);
+      }
+      #yarn-editor h2 {
+        font-size: 14px;
+      }
+      #yarn-toggle {
+        margin-left: auto;
+        padding: 0;
+        width: 26px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        background: transparent;
+      }
+      #yarn-overview {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px 16px;
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+      .workspace-column.folded :is(.yarn-edit-tools,.yarn-footer) {
+        display: none;
+      }
+      .workspace-column:not(.folded) #yarn-toggle {
+        margin-left: 0;
+      }
+      /* 經緯排工具與雙列布局 */
+      #yarn-editor .yarn-edit-tools {
+        margin: 0;
+        gap: 4px;
+      }
+      #yarn-editor .yarn-edit-tools button,#yarn-editor .yarn-transfer-actions button,.yarn-direction {
+        font-size: 11px;
+        height: 24px;
+        padding: 2px 6px;
+        min-width: 0;
+        white-space: nowrap;
+      }
+      .yarn-footer {
+        margin: 0 0 0 auto;
+        padding: 0;
+        border: 0;
+        align-items: center;
+        flex-direction: row-reverse;
+      }
+      .yarn-row {
+        display: grid;
+        grid-template-columns: 46px minmax(130px,1fr) minmax(70px,15%) auto auto;
+        gap: 8px;
+        align-items: center;
+        min-height: 55px;
+      }
+      .yarn-row+.yarn-row {
+        border-top: 1px solid var(--line);
+      }
+      .yarn-direction {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+      }
+      .yarn-row.active .yarn-direction {
+        color: var(--accent-ink);
+        text-decoration: underline 2px;
+        text-underline-offset: 4px;
+      }
+      .yarn-row :is(#yarn-scroll,#yarn-scroll-weft) {
+        padding: 0 2px;
+        border: 0;
+        min-width: 0;
+      }
+      .yarn-usage-line,.yarn-transfer-actions,.yarn-summary {
+        min-width: 0;
+        margin: 0;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) {
+        overflow: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: thin;
+      }
+      :is(#yarn-usage,#yarn-usage-weft) .yarn-usage-item {
+        flex: none;
+      }
+      .yarn-summary {
+        white-space: nowrap;
+        flex-wrap: nowrap;
+        line-height: 1.4;
+        font-size: 11px;
+        gap: 1px 5px;
+        border-left: 1px solid var(--line);
+        padding-left: 8px;
+      }
+      .yarn-summary>span+span {
+        padding-left: 5px;
+      }
+      :is(#yarn-dirty,#yarn-dirty-weft)::before {
+        content: "● ";
+      }
+      /* 工作區與排列容器斷點 */
+      @media(max-width:1275px) {
+        #app-main:not(.collapsed) .workspace-column {
+          --dock-default: 230px;
+        }
+      }
+      @container (max-width:940px) {
+        #yarn-overview:has(.yarn-update-hint) {
+          font-size: 11px;
+          gap: 3px 6px;
+        }
+        .yarn-row {
+          grid-template-columns: 46px minmax(100px,1fr) 78px 130px 90px;
+          gap: 4px;
+        }
+        .yarn-summary {
+          flex-wrap: wrap;
+          white-space: normal;
+        }
+        .yarn-row:has([id^="yarn-update"][hidden]) .yarn-summary {
+          line-height: 1.25;
+        }
+        .yarn-transfer-actions {
+          flex-direction: column;
+          gap: 2px;
+        }
+        #yarn-editor .yarn-edit-tools button {
+          padding-inline: 3px;
+        }
+        #yarn-insert-context {
+          font-size: 0;
+        }
+      }
+      @container (max-width:510px) {
+        .yarn-row {
+          grid-template-columns: 46px minmax(0,1fr) auto;
+        }
+        :is(#yarn-scroll,#yarn-scroll-weft) {
+          grid-column: 2/-1;
+        }
+      }
+      @container (max-width:600px) {
+        #result-content .canvas-wrap {
+          height: var(--chart-height,clamp(200px,calc(100cqh - 127px),400px));
+        }
+      }
+      @container (max-width:450px) {
+        #yarn-body {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .yarn-heading {
+          gap: 3px;
+        }
+      }
+    </style></head>
+  <body class="weave-workspace">
+    <header class="project-header">
+      <h1
+        ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9db5cb"><path d="M1 1H15V15H1ZM1 6H15M1 10H15M6 1V15M10 1V15" /></svg> 紋版圖轉換器 <small class="product-version">v0.7.0</small></h1>
+      <div class="project-identity"
+        ><label for="project-name">專案</label
+        ><input id="project-name" type="text" value="未命名專案" autocomplete="off"><span
+          id="project-dirty"
+          role="status"
+          hidden
+          >● 尚未儲存</span
+        ><span class="saved">● 已儲存</span></div
+      ><div class="project-actions"
+        ><span id="current-file">目前檔案：未指定</span
+        ><button type="button" id="new-project" class="secondary">新建專案</button
+        ><button type="button" id="open-project" class="secondary">開啟專案</button
+        ><button type="button" data-lock-during-busy id="save-project" class="secondary"
+          >儲存專案</button
+        ><button type="button" data-lock-during-busy id="save-project-as" class="secondary"
+          >另存新檔</button
+        ><input id="project-file" type="file" accept=".json,application/json" hidden
+      ></div>
+      <div class="tabs workspace-tabs" role="group" aria-label="工作模式">
+        <button
+          data-lock-during-busy
+          type="button"
+          class="tab active"
+          data-tab="text-panel"
+          aria-pressed="true"
+          >匯入／輸入文字</button>
+        <button
+          data-lock-during-busy
+          type="button"
+          class="tab"
+          data-tab="drawing-panel"
+          aria-pressed="false"
+          >繪製紋版</button>
+      </div>
+    </header>
+    <main id="app-main">
+      <section class="panel input-panel" id="input-panel" aria-label="輸入區">
+        <div id="text-panel">
+          <h2
+            >匯入紋版<button
+              type="button"
+              class="help"
+              data-unlocked
+              aria-label="匯入紋版說明"
+              popovertarget="import-help"
+              >?</button
+            ><button
+              data-lock-during-busy
+              type="button"
+              id="collapse-input"
+              data-collapse-input
+              class="secondary collapse"
+              aria-controls="input-panel"
+              aria-expanded="true"
+              aria-label="收合輸入區"
+              title="收合輸入區"
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"><path d="M8 4 4 8l4 4M13 4 9 8l4 4" /></svg></button
+          ></h2>
+          <div class="import-source">
+            <div class="import-source-tabs" role="group" aria-label="匯入來源">
+              <button
+                data-lock-during-busy
+                type="button"
+                class="secondary"
+                data-import-source="word-source"
+                aria-controls="word-source"
+                aria-pressed="true"
+                >Word／文字</button>
+              <button
+                data-lock-during-busy
+                type="button"
+                class="secondary"
+                data-import-source="media-source"
+                aria-controls="media-source"
+                aria-pressed="false"
+                >PPT／圖片辨識</button>
+              <button
+                data-lock-during-busy
+                type="button"
+                class="secondary"
+                data-import-source="url-source"
+                aria-controls="url-source"
+                aria-pressed="false"
+                >圖片網址</button>
+            </div>
+            <div id="word-source"
+              ><label class="drop-file" for="file"
+                ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M8 12V1M3 6L8 1L13 6M1 11V15H15V11" /></svg
+                ><span>選擇 .txt／.doc，或拖到頁面任何位置</span
+                ><input
+                  data-lock-during-busy
+                  id="file"
+                  type="file"
+                  accept=".txt,.csv,.doc,text/plain"></label
+            ></div>
+            <div id="media-source" hidden
+              ><label class="drop-file" for="media-file"
+                ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M8 12V1M3 6L8 1L13 6M1 11V15H15V11" /></svg
+                ><span>選擇 PPT／PPTX／圖片，或拖到頁面任何位置</span
+                ><input
+                  data-lock-during-busy
+                  id="media-file"
+                  type="file"
+                  multiple
+                  accept=".ppt,.pptx,image/*"></label
+            ></div>
+            <div id="url-source" hidden
+              ><label for="image-url">直接圖片網址</label
+              ><div class="image-url-row"
+                ><input
+                  data-lock-during-busy
+                  id="image-url"
+                  type="url"
+                  placeholder="https://…"
+                  aria-describedby="image-url-hint"
+                  autocomplete="off"
+                  spellcheck="false"
+                ><button data-lock-during-busy id="import-image-url" class="secondary"
+                  >匯入圖片</button
+                ></div
+              ></div>
+            <div id="document-choice" class="document-choice"
+              >辨識到多個紋版，請選擇<select data-lock-during-busy id="pattern-select"></select
+            ></div>
+          </div>
+
+          <div class="field-head"
+            ><label for="threading">穿紗</label
+            ><button
+              type="button"
+              class="help"
+              data-unlocked
+              aria-label="穿紗說明"
+              popovertarget="threading-help"
+              >?</button
+            ><small>選填，空白＝順穿</small></div
+          ><textarea
+            data-lock-during-busy
+            id="threading"
+            rows="2"
+            spellcheck="false"
+            placeholder="空白＝順穿 1.2.3…N&#10;例如：1.2.3.4.3.2.1"
+          ></textarea>
+          <div class="field-head"
+            ><label for="source">紋版</label
+            ><button
+              type="button"
+              class="help"
+              data-unlocked
+              aria-label="紋版說明"
+              popovertarget="source-help"
+              >?</button
+            ><small>每行一緯，全白緯填 0</small></div
+          ><textarea
+            data-lock-during-busy
+            id="source"
+            spellcheck="false"
+            placeholder="2.6.8.12&#10;1.7.9.10.11&#10;4.8.9.11.12"
+          ></textarea>
+          <div class="row"
+            ><button data-lock-during-busy id="draw">產生紋版圖</button
+            ><button data-lock-during-busy id="flip" class="secondary">翻面</button></div>
+        </div>
+        <div id="drawing-input-panel" hidden>
+          <div class="drawing-controls"
+            ><div class="draft-heading"
+              ><h3>畫布尺寸</h3
+              ><button
+                type="button"
+                class="help"
+                data-unlocked
+                aria-label="畫布尺寸說明"
+                popovertarget="size-help"
+                >?</button
+              ><button
+                data-lock-during-busy
+                type="button"
+                id="collapse-drawing-input"
+                data-collapse-input
+                class="secondary collapse"
+                aria-controls="input-panel"
+                aria-expanded="true"
+                hidden
+                aria-label="收合輸入區"
+                title="收合輸入區"
+                ><svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"><path d="M8 4 4 8l4 4M13 4 9 8l4 4" /></svg></button
+              ><button
+                data-lock-during-busy
+                id="canvas-lock"
+                type="button"
+                class="secondary"
+                aria-label="鎖定畫布尺寸"
+                aria-pressed="false"
+                title="畫布已解鎖">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path class="lock-closed" d="M8 11V7a4 4 0 0 1 8 0v4" /><path class="lock-open" d="M8 11V7a4 4 0 0 1 7.7-1.5" /><path d="M12 15v2" /></svg> </button></div
+            ><div class="sizes"
+              ><div
+                ><label for="warp-count">起始經數</label
+                ><input
+                  data-lock-during-busy
+                  id="warp-count"
+                  type="number"
+                  min="1"
+                  value="12"></div
+              ><div
+                ><label for="weft-count">起始緯數</label
+                ><input
+                  data-lock-during-busy
+                  id="weft-count"
+                  type="number"
+                  min="1"
+                  value="12"></div></div
+            ><div class="draft-actions"
+              ><button data-lock-during-busy id="create-drawing">套用畫布尺寸</button
+              ><button data-lock-during-busy id="load-current" class="secondary"
+                >載入目前紋版</button
+              ></div
+            ></div>
+          <div class="excel-drawing-tools">
+            <h3
+              >Excel 組織 <button
+                type="button"
+                class="help"
+                data-unlocked
+                aria-label="Excel 組織說明"
+                popovertarget="excel-help"
+                >?</button
+              ><small>會取代目前草稿</small></h3>
+            <button
+              data-lock-during-busy
+              id="excel-paste"
+              type="button"
+              class="secondary"
+              aria-describedby="excel-paste-hint"
+              >貼上 Excel 組織（Ctrl+V）</button>
+
+            <div class="toolbar"
+              ><button data-lock-during-busy id="choose-excel-file" class="secondary"
+                >讀取 XLSX 到繪製區</button
+              ><input
+                data-lock-during-busy
+                id="excel-file"
+                type="file"
+                accept=".xlsx"
+                hidden
+              ><button data-lock-during-busy id="excel-import-cancel" class="secondary" hidden
+                >取消 Excel 讀取</button
+              ></div>
+            <div id="excel-sheet-choice" class="toolbar" hidden
+              ><label for="excel-sheets">工作表</label
+              ><select id="excel-sheets"></select
+              ><button data-lock-during-busy id="excel-sheet-read">讀取工作表</button></div>
+          </div>
+          <div class="thread-mode"
+            ><strong>穿紗方式：</strong
+            ><label
+              ><input
+                data-lock-during-busy
+                type="radio"
+                name="thread-mode"
+                value="straight"
+                checked
+              > 順穿</label
+            ><label
+              ><input data-lock-during-busy type="radio" name="thread-mode" value="pattern"> 花穿</label
+            ></div>
+          <div class="finish"
+            ><button data-lock-during-busy id="generate-text">繪製完成並產生紋版</button></div>
+        </div>
+      </section>
+      <div class="workspace-column">
+        <section class="panel result-panel" aria-label="工作區">
+          <div id="result-content">
+            <div class="chart-tab-row">
+              <div class="chart-tabs" role="tablist" aria-label="圖表">
+                <button
+                  type="button"
+                  class="secondary active"
+                  id="chart-pair-tab"
+                  role="tab"
+                  aria-controls="chart-pair"
+                  aria-selected="true"
+                  >實際紋版圖 · Shafts</button>
+                <button
+                  type="button"
+                  class="secondary"
+                  id="chart-simulation-tab"
+                  role="tab"
+                  aria-controls="chart-simulation"
+                  aria-selected="false"
+                  tabindex="-1"
+                  >模擬圖（正面／背面）</button>
+              </div>
+              <span id="summary" class="stats">等待輸入</span>
+            </div>
+            <div
+              class="chart-grid"
+              id="chart-pair"
+              role="tabpanel"
+              aria-labelledby="chart-pair-tab">
+              <button
+                id="chart-width-handle"
+                class="chart-splitter"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="調整左右圖表寬度"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="50"
+                title="左右拖曳調整寬度；方向鍵微調，雙擊還原"
+              ></button>
+              <button
+                id="chart-height-handle"
+                class="chart-splitter"
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="調整兩張圖表共同高度"
+                aria-valuemin="220"
+                aria-valuemax="1600"
+                aria-valuenow="440"
+                title="上下拖曳調整共同高度；方向鍵微調，雙擊還原"
+              ></button>
+              <article class="chart-card"
+                ><div class="chart-heading"
+                  ><h3>實際紋版圖</h3
+                  ><div class="simulation-mode" role="group" aria-label="實際紋版圖顯示模式"
+                    ><button
+                      type="button"
+                      class="secondary"
+                      data-simulation="actual"
+                      data-simulation-mode="mono"
+                      aria-pressed="true"
+                      disabled
+                      >黑白</button
+                    ><button
+                      type="button"
+                      class="secondary"
+                      data-simulation="actual"
+                      data-simulation-mode="color"
+                      aria-pressed="false"
+                      disabled
+                      >彩色</button
+                    ></div
+                  ><button
+                    type="button"
+                    id="toggle-thread"
+                    class="secondary"
+                    aria-expanded="true"
+                    aria-label="收合穿紗"
+                    title="收合穿紗"
+                    ><svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"><path d="m4 10 4-4 4 4" /></svg
+                    >收合穿紗</button
+                  ><div class="actions"
+                    ><button
+                      type="button"
+                      class="secondary chart-icon"
+                      data-detail="actual"
+                      title="放大檢視"
+                      aria-label="放大檢視"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M9 3H3v6m6 12H3v-6m12-12h6v6m-6 12h6v-6" /><path d="m3 3 6 6m12-6-6 6M3 21l6-6m12 6-6-6" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="copy-actual"
+                      title="複製到 Excel"
+                      aria-label="複製到 Excel"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 4H6a2 2 0 0 0-2 2v10" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="xlsx-actual"
+                      title="匯出完整 XLSX"
+                      aria-label="匯出完整 XLSX"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5" /></svg></button></div></div
+                ><div id="formal-usage" class="formal-usage"></div
+                ><div class="canvas-wrap"
+                  ><canvas id="chart" class="matrix-canvas"></canvas
+                  ><div class="empty">輸入紋版後按「產生紋版圖」。</div
+                  ><div class="toolbar zoom" data-controls="actual"></div></div
+              ></article>
+              <article class="chart-card"
+                ><div class="chart-heading"
+                  ><h3>Shafts</h3
+                  ><div class="actions" id="shaft-normal-actions"
+                    ><button
+                      type="button"
+                      class="secondary chart-icon"
+                      data-detail="shaft"
+                      title="放大檢視"
+                      aria-label="放大檢視"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M9 3H3v6m6 12H3v-6m12-12h6v6m-6 12h6v-6" /><path d="m3 3 6 6m12-6-6 6M3 21l6-6m12 6-6-6" /></svg></button
+                    ><button data-lock-during-busy class="secondary" id="reorder-shafts" disabled
+                      >軸拖曳重排</button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="copy-shaft"
+                      title="複製到 Excel"
+                      aria-label="複製到 Excel"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 4H6a2 2 0 0 0-2 2v10" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="xlsx-shaft"
+                      title="匯出完整 XLSX"
+                      aria-label="匯出完整 XLSX"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5" /></svg></button></div
+                  ><div class="actions" id="shaft-edit-actions" hidden
+                    ><button id="shaft-order-confirm">確認排列</button
+                    ><button id="shaft-order-cancel" class="secondary">取消</button></div
+                  ></div
+                ><div id="shaft-order-panel" hidden
+                  ><p id="shaft-order-message"></p
+                  ><p id="shaft-order-hint" aria-live="polite"></p></div
+                ><div class="canvas-wrap"
+                  ><canvas id="shaft-chart" class="matrix-canvas"></canvas
+                  ><div
+                    id="shaft-counts"
+                    class="shaft-counts"
+                    aria-label="每軸使用根數及全部實際緯列的經浮點數"
+                  ></div
+                  ><div class="empty">產生紋版後顯示 Shafts。</div
+                  ><div class="toolbar zoom" data-controls="shaft"></div></div
+              ></article>
+            </div>
+            <div
+              class="simulation-grid"
+              id="chart-simulation"
+              role="tabpanel"
+              aria-labelledby="chart-simulation-tab"
+              hidden>
+              <article
+                ><div class="chart-heading"
+                  ><h4>正面</h4
+                  ><div class="simulation-mode" role="group" aria-label="正面模擬顯示模式"
+                    ><button
+                      type="button"
+                      class="secondary"
+                      data-simulation="front"
+                      data-simulation-mode="mono"
+                      aria-pressed="true"
+                      disabled
+                      >黑白</button
+                    ><button
+                      type="button"
+                      class="secondary"
+                      data-simulation="front"
+                      data-simulation-mode="color"
+                      aria-pressed="false"
+                      disabled
+                      >彩色</button
+                    ></div
+                  ><div class="actions"
+                    ><button
+                      type="button"
+                      class="secondary chart-icon"
+                      data-detail="front"
+                      title="放大檢視"
+                      aria-label="放大檢視"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M9 3H3v6m6 12H3v-6m12-12h6v6m-6 12h6v-6" /><path d="m3 3 6 6m12-6-6 6M3 21l6-6m12 6-6-6" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="copy-front"
+                      title="複製到 Excel"
+                      aria-label="複製到 Excel"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 4H6a2 2 0 0 0-2 2v10" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="xlsx-front"
+                      title="匯出完整 XLSX"
+                      aria-label="匯出完整 XLSX"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5" /></svg></button></div></div
+                ><div class="canvas-wrap"
+                  ><canvas id="simulation-front" class="matrix-canvas"></canvas
+                  ><div class="empty">產生紋版後顯示模擬效果。</div
+                  ><div class="toolbar zoom" data-controls="front"></div></div
+              ></article>
+              <article
+                ><div class="chart-heading"
+                  ><h4>背面</h4
+                  ><div class="simulation-mode" role="group" aria-label="背面模擬顯示模式"
+                    ><button
+                      type="button"
+                      class="secondary"
+                      data-simulation="back"
+                      data-simulation-mode="mono"
+                      aria-pressed="true"
+                      disabled
+                      >黑白</button
+                    ><button
+                      type="button"
+                      class="secondary"
+                      data-simulation="back"
+                      data-simulation-mode="color"
+                      aria-pressed="false"
+                      disabled
+                      >彩色</button
+                    ></div
+                  ><div class="actions"
+                    ><button
+                      type="button"
+                      class="secondary chart-icon"
+                      data-detail="back"
+                      title="放大檢視"
+                      aria-label="放大檢視"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M9 3H3v6m6 12H3v-6m12-12h6v6m-6 12h6v-6" /><path d="m3 3 6 6m12-6-6 6M3 21l6-6m12 6-6-6" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="copy-back"
+                      title="複製到 Excel"
+                      aria-label="複製到 Excel"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 4H6a2 2 0 0 0-2 2v10" /></svg></button
+                    ><button
+                      data-lock-during-busy
+                      type="button"
+                      class="secondary chart-icon"
+                      id="xlsx-back"
+                      title="匯出完整 XLSX"
+                      aria-label="匯出完整 XLSX"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5" /></svg></button></div></div
+                ><div class="canvas-wrap"
+                  ><canvas id="simulation-back" class="matrix-canvas"></canvas
+                  ><div class="empty">產生紋版後顯示背面效果。</div
+                  ><div class="toolbar zoom" data-controls="back"></div></div
+              ></article>
+            </div>
+          </div>
+          <div id="drawing-panel" hidden>
+            <div class="drawing-tool-layout">
+              <div class="toolbar draw-tools">
+                <div class="draw-segments" role="group" aria-label="繪製工具">
+                  <button
+                    data-lock-during-busy
+                    class="secondary active"
+                    data-mode="toggle"
+                    aria-pressed="true"
+                    aria-keyshortcuts="T"
+                    >切換 <kbd>T</kbd></button>
+                  <button
+                    data-lock-during-busy
+                    class="secondary"
+                    data-mode="paint"
+                    aria-pressed="false"
+                    aria-keyshortcuts="B"
+                    >填黑 <kbd>B</kbd></button>
+                  <button
+                    data-lock-during-busy
+                    class="secondary"
+                    data-mode="erase"
+                    aria-pressed="false"
+                    aria-keyshortcuts="E"
+                    >清除 <kbd>E</kbd></button>
+                </div>
+                <button
+                  data-lock-during-busy
+                  id="undo"
+                  class="secondary"
+                  disabled
+                  aria-keyshortcuts="Control+Z"
+                  aria-label="復原"
+                  title="復原"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                    aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 9" /></svg
+                ></button>
+                <button
+                  data-lock-during-busy
+                  id="redo"
+                  class="secondary"
+                  disabled
+                  aria-keyshortcuts="Control+Y Control+Shift+Z"
+                  aria-label="重做"
+                  title="重做"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                    aria-hidden="true"><path d="m15 5 6 6-6 6M21 11H10q-7 0-7 9" /></svg
+                ></button>
+                <button
+                  data-lock-during-busy
+                  id="drawing-fit"
+                  class="secondary"
+                  aria-label="適合畫面"
+                  title="適合畫面"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                    aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8z" /></svg
+                ></button>
+              </div>
+              <div class="drawing-inspection-actions">
+                <button data-lock-during-busy id="check-pattern" class="secondary">檢查花穿</button>
+                <button
+                  data-lock-during-busy
+                  id="inspection-mode"
+                  class="secondary"
+                  aria-pressed="false"
+                  >開啟檢查模式</button>
+                <button
+                  data-lock-during-busy
+                  id="clear-all"
+                  class="danger"
+                  title="只清除黑格，保留提醒標記"
+                  >清除全部</button
+                ><button data-lock-during-busy id="fill-all" class="secondary">全部填黑</button>
+                <button data-lock-during-busy id="generate-compact">完成並產生</button>
+              </div>
+              <div class="toolbar mark-tools">
+                <span id="mark-color-label">標記顏色</span>
+                <div
+                  id="mark-presets"
+                  class="color-swatches"
+                  role="group"
+                  aria-labelledby="mark-color-label">
+                  <button
+                    data-lock-during-busy
+                    class="color-swatch"
+                    data-color="#ffff00"
+                    style="--swatch:#ffff00"
+                    aria-label="亮黃色"
+                    aria-pressed="true"
+                    title="亮黃色 #FFFF00"
+                  ></button>
+                  <button
+                    data-lock-during-busy
+                    class="color-swatch"
+                    data-color="#ff0000"
+                    style="--swatch:#ff0000"
+                    aria-label="鮮紅色"
+                    aria-pressed="false"
+                    title="鮮紅色 #FF0000"
+                  ></button>
+                  <button
+                    data-lock-during-busy
+                    class="color-swatch"
+                    data-color="#00aaff"
+                    style="--swatch:#00aaff"
+                    aria-label="亮藍色"
+                    aria-pressed="false"
+                    title="亮藍色 #00AAFF"
+                  ></button>
+                  <button
+                    data-lock-during-busy
+                    class="color-swatch"
+                    data-color="#00ff00"
+                    style="--swatch:#00ff00"
+                    aria-label="亮綠色"
+                    aria-pressed="false"
+                    title="亮綠色 #00FF00"
+                  ></button>
+                </div>
+                <button
+                  data-lock-during-busy
+                  id="custom-mark-color"
+                  class="secondary"
+                  aria-expanded="false"
+                  aria-controls="mark-color-panel"
+                  ><span id="mark-color-preview" aria-hidden="true"></span>自訂顏色</button>
+                <button
+                  data-lock-during-busy
+                  id="toggle-marks"
+                  class="secondary"
+                  aria-pressed="true"
+                  >隱藏標記</button
+                ><button data-lock-during-busy id="clear-marks" class="danger" disabled
+                  >清除全部標記</button>
+              </div>
+              <span class="mark-tip"
+                >右鍵點格子切換標記 <button
+                  type="button"
+                  class="help"
+                  data-unlocked
+                  aria-label="繪製操作說明"
+                  popovertarget="drawing-help"
+                  >?</button
+                ></span>
+            </div>
+            <div
+              id="mark-color-panel"
+              class="color-panel"
+              role="dialog"
+              aria-label="自訂標記顏色"
+              hidden>
+              <div id="mark-color-sv" class="color-sv" aria-hidden="true"><span></span></div>
+              <label for="mark-color-hue">色相</label
+              ><input
+                data-lock-during-busy
+                id="mark-color-hue"
+                type="range"
+                min="0"
+                max="360"
+                value="60">
+              <div class="color-levels"
+                ><label
+                  >彩度<input
+                    data-lock-during-busy
+                    id="mark-color-saturation"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="100"></label
+                ><label
+                  >明度<input
+                    data-lock-during-busy
+                    id="mark-color-value"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="100"></label
+              ></div>
+              <label class="color-hex" for="mark-color"
+                >色碼<input
+                  data-lock-during-busy
+                  id="mark-color"
+                  type="text"
+                  value="#FFFF00"
+                  maxlength="7"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-label="標記顏色色碼"
+                  aria-describedby="mark-color-help"
+              ></label>
+              <p id="mark-color-help" class="hint">選好後點面板外即可完成。</p>
+              <span id="mark-history-label">歷史用色</span
+              ><div
+                id="mark-color-history"
+                class="color-swatches"
+                role="group"
+                aria-labelledby="mark-history-label"
+              ></div>
+              <p id="mark-color-empty" class="hint">尚無自訂顏色</p>
+            </div>
+
+            <div class="drawing-frame"
+              ><div class="drawing-state"
+                ><span id="inspection-status" role="status">編輯模式</span>
+              </div>
+              <div class="canvas-wrap drawing-wrap"
+                ><canvas
+                  id="drawing-grid"
+                  tabindex="0"
+                  aria-label="繪製紋版畫布，可按 Ctrl+V 貼上 Excel 組織"
+                  class="matrix-canvas drawing-canvas"
+                ></canvas
+                ><div class="empty">設定經緯數後，按「套用畫布尺寸」。</div></div>
+              <button
+                data-lock-during-busy
+                id="drawing-resize"
+                type="button"
+                class="chart-splitter"
+                aria-label="調整繪製區視窗寬高，使用方向鍵"
+                title="拖曳或方向鍵調整繪製區寬高，雙擊還原">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  aria-hidden="true"><path d="M3 13 13 3M8 13l5-5" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="notices"
+            ><div class="project-notice"
+              ><div id="project-save-status" role="status"></div
+              ><button id="dismiss-project" data-unlocked aria-label="關閉專案錯誤">×</button></div>
+            <div id="error" class="error" role="alert"></div>
+            <div class="import-feedback"
+              ><div id="import-status" class="status" role="status" aria-live="polite"></div
+              ><div id="import-actions" class="row" hidden
+                ><button id="cancel-import" class="danger">取消匯入</button
+                ><button id="cloud-ocr" class="secondary" hidden>雲端加強辨識</button></div
+              ></div>
+            <div id="build-progress" class="progress"
+              ><progress max="100"></progress><span>處理中</span
+              ><button id="cancel-build" class="danger">取消</button></div>
+            <div id="drawing-error" class="error"></div
+            ><p id="excel-import-status" class="hint" role="status" aria-live="polite"></p
+          ></div>
+        </section>
+        <button
+          id="yarn-height-handle"
+          class="chart-splitter"
+          role="separator"
+          aria-label="調整紗線排列高度"
+          aria-orientation="horizontal"
+          title="拖曳或方向鍵調整排列高度，雙擊還原"
+        ></button>
+        <section id="yarn-editor" aria-labelledby="yarn-title">
+          <div class="yarn-heading"
+            ><h2 id="yarn-title">紗線排列</h2>
+            <div class="yarn-edit-tools" role="group" aria-label="排列操作"
+              ><button data-lock-during-busy id="yarn-add" class="secondary">新增格子</button
+              ><button data-lock-during-busy id="yarn-insert-before" class="secondary" disabled
+                >前插</button
+              ><button data-lock-during-busy id="yarn-insert-after" class="secondary" disabled
+                >後插</button
+              ><button data-lock-during-busy id="yarn-delete" class="danger" disabled>刪除</button
+              ><button data-lock-during-busy id="yarn-group" class="secondary" disabled
+                >建立循環</button
+              ><button data-lock-during-busy id="yarn-ungroup" class="secondary" disabled
+                >解除循環</button
+              ><label id="yarn-insert-context" hidden
+                >插入位置<select id="yarn-insert-scope" aria-label="循環插入位置"
+                  ><option value="inside">循環內</option
+                  ><option value="outside">循環外側</option></select
+                ></label
+              ></div>
+            <div class="yarn-footer"
+              ><button
+                type="button"
+                class="help"
+                data-unlocked
+                aria-label="紗線操作說明"
+                popovertarget="yarn-help"
+                >?</button
+              ><button data-lock-during-busy id="yarn-clear" class="danger"
+                >一鍵清空經緯排</button
+              ></div>
+            <div id="yarn-overview" hidden></div
+            ><button
+              data-lock-during-busy
+              type="button"
+              id="yarn-toggle"
+              class="secondary"
+              aria-expanded="true"
+              aria-controls="yarn-body"
+              aria-label="收合排列"
+              title="收合排列"
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg></button
+          ></div>
+          <div id="yarn-body">
+            <div class="yarn-row" data-row="warp" role="group" aria-label="經排">
+              <div
+                ><button
+                  data-lock-during-busy
+                  type="button"
+                  class="secondary yarn-direction"
+                  data-yarn-axis="warp"
+                  >經排</button>
+                <div class="yarn-scroll-buttons"
+                  ><button
+                    data-lock-during-busy
+                    id="yarn-scroll-prev"
+                    class="secondary"
+                    aria-label="向左捲動排列"
+                    disabled
+                    >‹</button
+                  ><button
+                    data-lock-during-busy
+                    id="yarn-scroll-next"
+                    class="secondary"
+                    aria-label="向右捲動排列"
+                    disabled
+                    >›</button
+                  ></div
+                ></div>
+              <div id="yarn-scroll" tabindex="0" aria-label="經排紗線排列水平捲動區"
+                ><div id="yarn-grid"></div
+              ></div>
+              <div class="yarn-usage-line"
+                ><div id="yarn-usage" aria-label="經排用紗清單"></div
+              ></div>
+              <div class="yarn-summary" role="status" aria-live="polite"
+                ><span>完整循環：<strong id="yarn-total">0 根</strong></span
+                ><span id="yarn-dirty">已套用</span
+                ><span id="yarn-applied-summary" hidden
+                  >已套用：<span id="yarn-applied-total">0 根</span></span
+                ><span id="yarn-canvas-status" hidden></span
+              ></div>
+              <div class="yarn-transfer-actions" role="group" aria-label="紗線與畫布交接"
+                ><button data-lock-during-busy id="yarn-update" hidden class="secondary"
+                  >從畫布更新</button
+                ><button data-lock-during-busy id="yarn-confirm">套用至畫布</button></div>
+            </div>
+            <div class="yarn-row" data-row="weft" role="group" aria-label="緯排">
+              <div
+                ><button
+                  data-lock-during-busy
+                  type="button"
+                  class="secondary yarn-direction"
+                  data-yarn-axis="weft"
+                  >緯排</button>
+                <div class="yarn-scroll-buttons"
+                  ><button
+                    data-lock-during-busy
+                    id="yarn-scroll-prev-weft"
+                    class="secondary"
+                    aria-label="向左捲動排列"
+                    disabled
+                    >‹</button
+                  ><button
+                    data-lock-during-busy
+                    id="yarn-scroll-next-weft"
+                    class="secondary"
+                    aria-label="向右捲動排列"
+                    disabled
+                    >›</button
+                  ></div
+                ></div>
+              <div id="yarn-scroll-weft" tabindex="0" aria-label="緯排紗線排列水平捲動區"
+                ><div id="yarn-grid-weft"></div
+              ></div>
+              <div class="yarn-usage-line"
+                ><div id="yarn-usage-weft" aria-label="緯排用紗清單"></div
+              ></div>
+              <div class="yarn-summary" role="status" aria-live="polite"
+                ><span>完整循環：<strong id="yarn-total-weft">0 根</strong></span
+                ><span id="yarn-dirty-weft">已套用</span
+                ><span id="yarn-applied-summary-weft" hidden
+                  >已套用：<span id="yarn-applied-total-weft">0 根</span></span
+                ><span id="yarn-canvas-status-weft" hidden></span
+              ></div>
+              <div class="yarn-transfer-actions" role="group" aria-label="紗線與畫布交接"
+                ><button data-lock-during-busy id="yarn-update-weft" hidden class="secondary"
+                  >從畫布更新</button
+                ><button data-lock-during-busy id="yarn-confirm-weft">套用至畫布</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="workspace-status"
+      ><span id="brief"></span>
+      <p id="drawing-history-status" class="hint" role="status" aria-live="polite"></p
+      ><span id="formal-dimensions">緯 — ／ 經 — ／ Shaft —</span>
+      <p id="yarn-message" class="hint" role="status" aria-live="polite"></p>
+      <span id="formal-sync" role="status">尚未產生紋版</span>
+      <button
+        type="button"
+        class="help"
+        data-unlocked
+        aria-label="狀態列說明"
+        popovertarget="status-help"
+        >?</button>
+    </footer>
+    <section class="help-box" popover id="import-help" aria-label="匯入紋版"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="import-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>匯入紋版</strong
+      ><p class="note">不限制紋版尺寸；大型檔案會分批處理並只繪製畫面可見範圍。</p
+      ><div data-source="word-source"
+        ><p class="hint">支援純文字與舊版 Word（.doc）；多個紋版可依標題選擇。</p></div
+      ><div data-source="media-source"
+        ><p class="hint"
+          >PPTX 逐張辨識文字與圖片；結果先填入下方供確認。首次使用需連網載入辨識元件。</p
+        ></div
+      ><div data-source="url-source"
+        ><p id="image-url-hint" class="hint"
+          >只讀取圖片，不解析網頁；來源網站須允許跨來源讀取。無法讀取時可先下載圖片再匯入。</p
+        ></div
+      ><p class="hint"
+        >可將檔案或圖片連結拖到頁面任何位置。多張圖片可調整頁序後合併，其餘每次匯入一項。優先使用圖片檔案，再使用圖片內容或網址。</p
+      ></section>
+    <section class="help-box" popover id="threading-help" aria-label="穿紗"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="threading-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>穿紗</strong><p class="hint">每個數字表示一根經紗使用哪一個 Shaft。</p></section>
+    <section class="help-box" popover id="source-help" aria-label="紋版"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="source-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>紋版</strong
+      ><p class="hint">每行代表一緯；全白緯輸入 0。也相容原有完整文字格式。</p></section>
+    <section class="help-box" popover id="size-help" aria-label="畫布尺寸"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="size-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>畫布尺寸</strong
+      ><p class="hint">解鎖時，畫到右側或上方邊緣會自動增加格子；完成後依填色範圍裁切。</p></section>
+    <section class="help-box" popover id="excel-help" aria-label="Excel 組織"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="excel-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>Excel 組織</strong
+      ><p id="excel-paste-hint" class="hint"
+        >點「貼上 Excel 組織」後按 Ctrl+V。貼上保留選取範圍；XLSX 依非白色填色裁切，最多 4,000,000 格。成功後取代草稿並清除標記及復原紀錄。</p
+      ></section>
+    <section class="help-box" popover id="drawing-help" aria-label="繪製操作"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="drawing-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>繪製操作</strong>
+      <p class="hint"
+        >T 切換、B 填黑、E 清除。Ctrl+Z 復原，Ctrl+Y 或 Ctrl+Shift+Z 重做。滾輪以游標為中心縮放；編輯時左鍵拖曳繪製，清除黑格請選「清除」工具，Alt＋拖曳或中鍵平移。先點一格，再按 Shift 移動並點擊可畫水平、垂直或 45° 線段；Esc 取消。右鍵點擊切換單格標記；按住拖曳依起點新增或移除，整趟可一次復原。檢查模式鎖定組織，可修改標記，左鍵拖曳可平移；游標所在行列會顯示十字提示。</p>
+    </section>
+    <section class="help-box" popover id="yarn-help" aria-label="紗線操作"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="yarn-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>紗線操作</strong
+      ><div class="hint"
+        ><p
+          >點經排或緯排名稱選擇新增方向，選取格子後標題列工具跟著該列操作。單擊格子選取，按 Shift 再點另一格可從固定起點連續選取，接著按「建立循環」。按住整格拖曳超過 5px 可排序，藍色直條表示插入位置，可移入或移出循環。拖到最後一格右側空白處會排在整列尾端、循環外。</p
+        ><p
+          >雙擊上列編輯紗種縮寫，下列編輯正整數條數。長代號可懸浮查看全文。編輯時拖曳只選文字，Enter 或點別處完成，Esc 只還原本次編輯。</p
+        ><p
+          >Tab 移動格子焦點，空白鍵選取，Enter 或 F2 從縮寫開始編輯。編輯時 Tab 依序到條數、下一格縮寫，Shift+Tab 反向，到排列頭尾離開。新增後直接編輯縮寫。</p
+        ><p
+          >選取單格後可前插、後插、刪除；循環內預設加入該循環，切換「循環外側」可在整組外緣前插／後插一般格。新增格子會加在整份排列尾端。</p
+        ><p
+          >點循環上方的 × 次數或外框可修改次數；左右邊界以整格吸附，遇另一循環停止，Esc 取消本趟調整。選取循環內格子或次數欄，再按「解除循環」保留一組內容；刪除最後一格會移除空循環，不支援巢狀。</p
+        ><p
+          >「套用至畫布」採用目前方向排列並覆蓋同方向未更新的單根修改。繪製紋版頁的「從畫布更新」保留依照畫布／系統自動最小循環兩種模式；另一方向獨立。用紗色塊即時修改同方向同代號的顏色。</p
+        ><p>排列保持由左至右；可使用捲動箭頭或在格子區滾輪捲動。請儲存專案以保留排列。</p></div
+      ></section>
+    <section class="help-box" popover id="status-help" aria-label="狀態列"
+      ><button
+        class="secondary"
+        aria-label="關閉說明"
+        popovertarget="status-help"
+        popovertargetaction="hide"
+        >×</button
+      ><strong>狀態列</strong
+      ><p
+        >文字第一行是緯 1；深色為經浮點、淺色為緯浮點。大型圖只繪製可見區域，但複製與匯出會使用完整資料。</p
+      ></section>
+
+    <div id="file-drop-overlay" class="drop-overlay" hidden>放開以匯入檔案或圖片連結</div>
+    <dialog
+      id="word-count-dialog"
+      aria-labelledby="word-count-title"
+      aria-describedby="word-count-message word-count-note">
+      <form method="dialog">
+        <div class="confirm-heading"
+          ><h2 id="word-count-title">Word 循環數量不符</h2
+          ><button class="secondary" aria-label="關閉提示視窗">×</button></div>
+        <p id="word-count-message"></p>
+        <p id="word-count-note"></p>
+        <div class="confirm-actions"><button autofocus>確認</button></div>
+      </form>
+    </dialog>
+
+    <dialog
+      id="operation-confirm"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-message">
+      <form method="dialog">
+        <div class="confirm-heading"
+          ><h2 id="confirm-title">確認翻面</h2
+          ><button class="secondary" value="cancel" aria-label="關閉確認視窗">×</button></div>
+        <p id="confirm-message"></p>
+        <div class="confirm-actions"
+          ><button class="secondary" value="no" autofocus>否</button
+          ><button value="yes">是</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="yarn-thread-dialog" aria-labelledby="yarn-thread-title"
+      ><form method="dialog">
+        <h2 id="yarn-thread-title">單根紗線</h2
+        ><p class="hint">只修改這一根；改色時會依來源重用或建立衍生代號。</p>
+        <label for="yarn-thread-code">紗種代號</label
+        ><input id="yarn-thread-code" type="text" autocomplete="off">
+        <label for="yarn-thread-color">紗線顏色</label
+        ><input id="yarn-thread-color" type="color">
+        <p id="yarn-thread-error" class="yarn-error" role="alert"></p
+        ><div class="confirm-actions"
+          ><button class="secondary" value="cancel">取消</button
+          ><button value="save">確認單根修改</button></div>
+      </form></dialog>
+    <dialog id="yarn-update-dialog" aria-labelledby="yarn-update-title"
+      ><form method="dialog">
+        <h2 id="yarn-update-title">更新排列</h2><p id="yarn-update-description"></p>
+        <div class="yarn-update-options"
+          ><button data-update-mode="canvas">依照畫布</button
+          ><p class="hint">以畫布全部經數／緯數固定完整循環長度。</p
+          ><button data-update-mode="auto">系統自動最小循環</button
+          ><p class="hint">補足原始完整循環的整數倍，再分析；原有循環仍有效時保留其長度。</p></div>
+        <p id="yarn-update-progress" role="status" aria-live="polite"></p
+        ><div class="confirm-actions"><button class="secondary" value="cancel">取消</button></div>
+      </form></dialog>
+
+    <script src="js/weave-core.js"></script>
+    <script src="js/weave-word.js"></script>
+    <script src="js/weave-word-notice.js"></script>
+    <script src="js/weave-charts.js"></script>
+    <script src="js/weave-excel.js"></script>
+    <script src="js/weave-notices.js"></script>
+    <script src="js/weave-drawing.js"></script>
+    <script src="js/weave-yarn.js"></script>
+    <script src="js/weave-project.js"></script>
+    <script src="js/weave-project-file.js"></script>
+    <script src="js/weave-help.js"></script>
+    <script src="js/weave-ocr-layout.js"></script>
+    <script src="js/weave-ocr-pages.js"></script>
+    <script src="js/weave-import.js"></script>
+    <script src="app.js"></script>
+  </body></html>

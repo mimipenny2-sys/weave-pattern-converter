@@ -1,0 +1,15 @@
+{
+  "name": "weave-pattern-converter",
+  "version": "0.7.0",
+  "description": "梭織紋版（Shaft / 穿紗）文字與方格圖雙向轉換、彩色織物模擬工具，純前端、免建置。",
+  "private": true,
+  "scripts": {
+    "test": "node tools/run-tests.cjs",
+    "examples": "node tools/generate-examples.cjs",
+    "screenshots": "node tools/capture-screenshots.cjs"
+  },
+  "devDependencies": {
+    "jszip": "3.10.1",
+    "playwright": "^1.63.0"
+  }
+}

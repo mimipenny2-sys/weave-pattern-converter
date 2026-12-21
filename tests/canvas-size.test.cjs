@@ -1,0 +1,13 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../js/weave-drawing.js'),'utf8');
+const code=source.slice(source.indexOf('function syncSize()'),source.indexOf('function cropDrawing()'));
+let confirmed=0,notifications=0,saved=[];
+const fields={'#warp-count':{value:4},'#weft-count':{value:4}};
+const drawing={width:2,height:2,matrix:[Uint8Array.of(1,0),Uint8Array.of(0,0)],marks:new Map([['1:1','red']])};
+const context={drawing,$:s=>fields[s],callbacks:{isBusy:()=>false},matrix:(h,w)=>Array.from({length:h},()=>new Uint8Array(w)),drawingView:{finish(){},draw(){}},pushHistory:kind=>saved.push({kind,matrix:drawing.matrix,marks:drawing.marks}),hideError(){},showError:m=>{throw Error(m)},historyButtons(){},notifyProject(){notifications++;},window:{confirm:()=>{confirmed++;return true}}};
+vm.createContext(context);vm.runInContext(code,context);
+context.applySize();assert.equal(drawing.width,4);assert.equal(drawing.matrix[0][0],1);assert.equal(drawing.matrix[3][3],0);assert.equal(drawing.marks.size,1);assert.equal(confirmed,0);
+fields['#warp-count'].value=3;fields['#weft-count'].value=3;context.applySize();assert.equal(confirmed,0);
+fields['#warp-count'].value=1;fields['#weft-count'].value=1;context.window.confirm=()=>{confirmed++;return false};context.applySize();assert.equal(drawing.width,3);assert.equal(drawing.marks.size,1);
+context.window.confirm=()=>true;context.applySize();assert.equal(drawing.width,1);assert.equal(drawing.matrix[0][0],1);assert.equal(drawing.marks.size,0);assert.equal(saved.at(-1).marks.size,1);assert.equal(saved.at(-1).kind,'size');assert.equal(notifications,3);
+console.log('PASS expansion, blank crop, mark confirmation/cancellation, bottom-left preservation, history payload');
