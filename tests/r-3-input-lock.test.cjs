@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.R3_OUTPUT;
  p.setDefaultTimeout(5000);
  const errors=[],loc=s=>p.locator(s),click=s=>loc(s).click();
  p.on('pageerror',e=>errors.push(e.message));
- const legacy=(process.env.R3_BEFORE==='1'?'':'#save-project, #save-project-as, ')+'#text-panel input, #text-panel textarea, #text-panel select, #text-panel button, #yarn-editor input, #yarn-editor button, .tabs button, #drawing-panel button, #drawing-panel input, #drawing-input-panel button, #drawing-input-panel input, #copy-actual, #copy-shaft, #xlsx-actual, #xlsx-shaft, #copy-front, #copy-back, #xlsx-front, #xlsx-back, #reorder-shafts';
+ const legacy=(process.env.R3_BEFORE==='1'?'':'#save-project, #save-project-as, #load-demo, .demo-link, ')+'#text-panel input, #text-panel textarea, #text-panel select, #text-panel button, #yarn-editor input, #yarn-editor button, .tabs button, #drawing-panel button, #drawing-panel input, #drawing-input-panel button, #drawing-input-panel input, #copy-actual, #copy-shaft, #xlsx-actual, #xlsx-shaft, #copy-front, #copy-back, #xlsx-front, #xlsx-back, #reorder-shafts';
  const baseline=process.env.R3_BEFORE==='1';
  await p.addInitScript(()=>{
   localStorage.setItem('weave.markColorHistory.v1','["#123456","#654321"]');
@@ -40,7 +40,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.R3_OUTPUT;
   const targets=[...document.querySelectorAll(legacy)].filter(e=>!e.hasAttribute('data-unlocked'));
   const marked=[...document.querySelectorAll('[data-lock-during-busy]:not([data-unlocked])')];
   if(!baseline&&(targets.length!==marked.length||targets.some((e,i)=>e!==marked[i])))throw Error('lock target mismatch '+targets.filter(e=>!marked.includes(e)).map(e=>e.outerHTML));
-  return controls.map((e,i)=>[e.id||[[...(e.closest('[id]')||document).querySelectorAll('input,textarea,select,button')].indexOf(e),e.closest('[id]')?.id,e.tagName,e.name,e.className,e.getAttribute('aria-label'),e.dataset.side,e.dataset.color,e.dataset.yarnColor,e.dataset.field,e.textContent.trim()].join('|'),e.disabled,targets.includes(e)]);
+  return controls.map((e,i)=>[e.id||(e.matches('.demo-link')?'demo-link':'')||[[...(e.closest('[id]')||document).querySelectorAll('input,textarea,select,button')].indexOf(e),e.closest('[id]')?.id,e.tagName,e.name,e.className,e.getAttribute('aria-label'),e.dataset.side,e.dataset.color,e.dataset.yarnColor,e.dataset.field,e.textContent.trim()].join('|'),e.disabled,targets.includes(e)]);
  },{legacy,baseline});
  async function check(name,outcome){
   const before=await snapshot();

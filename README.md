@@ -5,7 +5,9 @@
 > **English summary** — A browser tool for handloom/dobby weave designers. It converts lift-plan text (one line per pick, listing the raised shafts) plus a threading sequence into a grid, a per-shaft view and a colored front/back fabric simulation, and converts a hand-drawn grid back into text. Vanilla JavaScript, no build step, runs from `file://`. Details below are in Traditional Chinese.
 
 **線上試用：** https://mimipenny2-sys.github.io/weave-pattern-converter/
-**30 秒快速體驗：** 開啟頁面後，把下面兩段分別貼進左側的「穿紗」與「紋版」欄，按「產生紋版圖」，就會看到實際紋版圖與 Shafts 圖。再切到「繪製紋版」，可以直接在方格上修改。
+**30 秒快速體驗：** 開啟頁面後，按右上角的「範例」按鈕（或圖表區空白提示裡的「載入範例」），就會載入一份 8 軸菱形斜紋，含紗線排列與顏色。切到「模擬圖」看彩色織物，或切到「繪製紋版」直接在方格上修改。
+
+想看輸入流程：把下面兩段分別貼進左側的「穿紗」與「紋版」欄，按「產生紋版圖」。
 
 穿紗：
 
@@ -32,7 +34,7 @@
 2.3.4.5
 ```
 
-想看含紗線排列與彩色模擬的完整範例：下載 [`examples/demo-project.json`](examples/demo-project.json)，在頁面按「開啟專案」選取它。
+範例的專案檔也放在 [`examples/demo-project.json`](examples/demo-project.json)，可以下載後用「開啟專案」載入。
 
 ![實際紋版圖與 Shafts](assets/shot-1-main.png)
 
@@ -97,7 +99,7 @@
 - **自行實作的檔案格式處理。** 舊版 Word 二進位文件的文字擷取（`js/weave-word.js`）、XLSX 的寫出（含儲存格樣式）與填色讀取、版本化的專案檔格式與驗證（`js/weave-project.js`）。
 - **Canvas 渲染大型圖。** 只繪製可見區域；縮小到單格不足一像素時改用逐像素取樣。
 - **辨識結果的版面解析。** 解析邏輯獨立成純資料模組（`weave-ocr-layout.js`，不碰畫面），輸入是 Tesseract 回傳的字詞座標。欄位、頁首頁尾與重複倍數都由位置推斷，不確定時不猜：保留原行並列入提示，不默默丟棄也不默默收入。展開量有上限，避免誤讀造成畫面卡死。
-- **自動化測試。** 58 個測試檔，涵蓋核心運算、資料一致性、匯入競態、辨識版面解析（以模擬的字詞座標）、專案存檔，以及用 Playwright 驅動的版面與互動檢查。
+- **自動化測試。** 59 個測試檔，涵蓋核心運算、資料一致性、匯入競態、辨識版面解析（以模擬的字詞座標）、專案存檔，以及用 Playwright 驅動的版面與互動檢查。
 
 ## 執行與測試
 
@@ -110,7 +112,7 @@ npm install
 WEAVE_TEST_BROWSER=/path/to/chrome-or-edge npm test
 ```
 
-目前結果：58 個測試檔中 55 個通過。其餘 3 個（`project-export`、`project-manage`、`project-open`）在 Linux 的 Chrome 下會失敗，原因是測試讀不到下載檔名，在 Windows 的 Edge 下通過；這是測試環境的問題，不是程式行為。
+目前結果：59 個測試檔中 56 個通過。其餘 3 個（`project-export`、`project-manage`、`project-open`）在 Linux 的 Chrome 下會失敗，原因是測試讀不到下載檔名，在 Windows 的 Edge 下通過；這是測試環境的問題，不是程式行為。
 
 ## 已知限制與待改進
 

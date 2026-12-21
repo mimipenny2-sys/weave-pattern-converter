@@ -295,7 +295,7 @@ async function main() {
 
     const portable=path.join(root,'.verification/portable');
     await fs.mkdir(path.join(portable,'js'),{recursive:true});
-    for(const file of ['index.html','app.js','js/weave-core.js','js/weave-word.js','js/weave-word-notice.js','js/weave-charts.js','js/weave-excel.js','js/weave-notices.js','js/weave-drawing.js','js/weave-yarn.js','js/weave-project.js','js/weave-project-file.js','js/weave-import.js','js/weave-help.js'])await fs.copyFile(path.join(root,file),path.join(portable,file));
+    for(const file of ['index.html','app.js','js/weave-core.js','js/weave-word.js','js/weave-word-notice.js','js/weave-charts.js','js/weave-excel.js','js/weave-notices.js','js/weave-drawing.js','js/weave-yarn.js','js/weave-project.js','js/weave-project-file.js','js/weave-demo.js','js/weave-import.js','js/weave-help.js'])await fs.copyFile(path.join(root,file),path.join(portable,file));
     const moved=await open(portable); await generate(moved);
     assert.deepEqual((await snapshot(moved)).views.chart.data,expectedActual);
     await moved.locator('#flip').click(); await idle(moved);

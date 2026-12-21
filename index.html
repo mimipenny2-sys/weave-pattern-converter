@@ -4,7 +4,7 @@
     <meta charset="utf-8"><meta
       name="viewport"
       content="width=device-width,initial-scale=1"
-    ><title>紋版圖轉換器 v0.7.0</title>
+    ><title>紋版圖轉換器 v0.8.0</title>
     <style>
       /* 主題色彩與字型 */
       :root {
@@ -241,6 +241,18 @@
         text-align: center;
         color: var(--muted);
         pointer-events: none;
+      }
+      .demo-link {
+        pointer-events: auto;
+        padding: 2px;
+        color: var(--accent-ink);
+        font: inherit;
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .demo-link:hover {
+        background: var(--accent-soft);
       }
       .zoom {
         justify-content: flex-end;
@@ -1691,6 +1703,13 @@
         border: 1px solid #3A434E;
         color: #DCE2E8;
       }
+      #load-demo {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      #load-demo:hover {
+        background: var(--accent-hover);
+      }
       #save-project,.workspace-tabs .tab.active {
         background: #D5DBE1;
         color: #1D232B;
@@ -2429,7 +2448,7 @@
   <body class="weave-workspace">
     <header class="project-header">
       <h1
-        ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9db5cb"><path d="M1 1H15V15H1ZM1 6H15M1 10H15M6 1V15M10 1V15" /></svg> 紋版圖轉換器 <small class="product-version">v0.7.0</small></h1>
+        ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9db5cb"><path d="M1 1H15V15H1ZM1 6H15M1 10H15M6 1V15M10 1V15" /></svg> 紋版圖轉換器 <small class="product-version">v0.8.0</small></h1>
       <div class="project-identity"
         ><label for="project-name">專案</label
         ><input id="project-name" type="text" value="未命名專案" autocomplete="off"><span
@@ -2446,6 +2465,7 @@
           >儲存專案</button
         ><button type="button" data-lock-during-busy id="save-project-as" class="secondary"
           >另存新檔</button
+        ><button type="button" data-lock-during-busy data-load-demo id="load-demo" class="secondary">範例</button
         ><input id="project-file" type="file" accept=".json,application/json" hidden
       ></div>
       <div class="tabs workspace-tabs" role="group" aria-label="工作模式">
@@ -2866,7 +2886,7 @@
                 ><div id="formal-usage" class="formal-usage"></div
                 ><div class="canvas-wrap"
                   ><canvas id="chart" class="matrix-canvas"></canvas
-                  ><div class="empty">輸入紋版後按「產生紋版圖」。</div
+                  ><div class="empty"><span>輸入紋版後按「產生紋版圖」。或 <button type="button" data-lock-during-busy data-load-demo class="demo-link">載入範例</button></span></div
                   ><div class="toolbar zoom" data-controls="actual"></div></div
               ></article>
               <article class="chart-card"
@@ -3697,5 +3717,6 @@
     <script src="js/weave-ocr-layout.js"></script>
     <script src="js/weave-ocr-pages.js"></script>
     <script src="js/weave-import.js"></script>
+    <script src="js/weave-demo.js"></script>
     <script src="app.js"></script>
   </body></html>

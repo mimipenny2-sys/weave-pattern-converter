@@ -1,6 +1,6 @@
 {
   "name": "weave-pattern-converter",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "梭織紋版（Shaft / 穿紗）文字與方格圖雙向轉換、彩色織物模擬工具，純前端、免建置。",
   "private": true,
   "scripts": {

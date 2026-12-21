@@ -19,7 +19,7 @@ async function main() {
   page.on('dialog', d => d.accept());
   await page.goto(pathToFileURL(path.join(root, 'index.html')).href);
 
-  await page.locator('#project-file').setInputFiles(path.join(root, 'examples', 'demo-project.json'));
+  await page.locator('#load-demo').click();
   await page.waitForFunction(() => !document.querySelector('#summary').textContent.includes('等待輸入'));
   await page.waitForTimeout(600);
   await page.screenshot({path: out('shot-1-main.png')});

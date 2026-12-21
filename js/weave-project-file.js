@@ -64,7 +64,7 @@
     function checkBusy() {
       if (isBusy()) throw Error('請先完成正在處理的紋版或紗線操作。');
     }
-    async function open(file) {
+    async function open(file, demo = false) {
       if (saving) return;
       const ticket = ++request;
       try {
@@ -79,13 +79,13 @@
         const bytes = handle ? new Uint8Array(await file.arrayBuffer()) : null;
         if (ticket !== request) return;
         checkBusy();
-        if (!confirmProjectReplacement('開啟其他專案')) {
+        if (!confirmProjectReplacement(demo ? '載入範例' : '開啟其他專案')) {
           notify('已取消開啟專案。', 'brief');
           return;
         }
         replaceProject(next);
         bind(handle, bytes, next.name);
-        notify('已開啟專案。', 'brief');
+        notify(demo ? '已載入範例。' : '已開啟專案。', 'brief');
       } catch (error) {
         if (ticket !== request) return;
         if (error.name === 'AbortError') notify('已取消開啟專案。', 'brief');
@@ -213,7 +213,7 @@
       event.preventDefault();
       if (!event.repeat && !event.isComposing) save(false);
     });
-    return { watchChanges, syncReminder };
+    return { watchChanges, syncReminder, openDemo: (file) => open(file, true) };
   }
   root.Weave.projectFile = Object.freeze({ create });
 })(window);

@@ -656,6 +656,7 @@
     getName: () => projectName,
     isBusy: () => operationBusy || yarnController.isBusy()
   });
+  Weave.demo.init(projectFiles.openDemo);
   const initialProject = captureProject().keys;
   setProjectBaseline(initialProject, initialProject);
   $('#reorder-shafts').onclick = () => runOperation('reorder');
