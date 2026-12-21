@@ -5,7 +5,34 @@
 > **English summary** — A browser tool for handloom/dobby weave designers. It converts lift-plan text (one line per pick, listing the raised shafts) plus a threading sequence into a grid, a per-shaft view and a colored front/back fabric simulation, and converts a hand-drawn grid back into text. Vanilla JavaScript, no build step, runs from `file://`. Details below are in Traditional Chinese.
 
 **線上試用：** https://mimipenny2-sys.github.io/weave-pattern-converter/
-（頁面開啟後，按「開啟專案」選 [`examples/demo-project.json`](examples/demo-project.json)，即可看到完整範例。）
+**30 秒快速體驗：** 開啟頁面後，把下面兩段分別貼進左側的「穿紗」與「紋版」欄，按「產生紋版圖」，就會看到實際紋版圖與 Shafts 圖。再切到「繪製紋版」，可以直接在方格上修改。
+
+穿紗：
+
+```
+1.2.3.4.5.6.7.8.7.6.5.4.3.2
+```
+
+紋版：
+
+```
+1.2.3.4
+2.3.4.5
+3.4.5.6
+4.5.6.7
+5.6.7.8
+1.6.7.8
+1.2.7.8
+1.2.3.8
+1.2.7.8
+1.6.7.8
+5.6.7.8
+4.5.6.7
+3.4.5.6
+2.3.4.5
+```
+
+想看含紗線排列與彩色模擬的完整範例：下載 [`examples/demo-project.json`](examples/demo-project.json)，在頁面按「開啟專案」選取它。
 
 ![實際紋版圖與 Shafts](assets/shot-1-main.png)
 
